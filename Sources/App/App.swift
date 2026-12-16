@@ -30,7 +30,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         prefs.onLanguage = { [weak self] in self?.refreshLanguage() }
         prefs.onLevel = { [weak self] _ in self?.updateLevel() }
         window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 620, height: 530),
+            contentRect: NSRect(x: 0, y: 0, width: 520, height: 310),
             styleMask: [.titled, .closable, .resizable, .miniaturizable],
             backing: .buffered, defer: false)
         window.title = InterfaceStrings.appName
@@ -43,12 +43,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             model: model, prefs: prefs, settings: { [weak self] in self?.showSettings() },
             quit: { NSApp.terminate(nil) })
         let setupHost = NSHostingView(rootView: setup)
-        // Keep the scrollable license from changing the window's preferred size.
         setupHost.sizingOptions = []
         window.contentView = setupHost
-        window.contentMinSize = .init(width: 520, height: 440)
+        window.contentMinSize = .init(width: 500, height: 310)
         model.didBecomeReady = { [weak self] in self?.startTranslation() }
         model.checkInstallation()
+        if model.phase == .verifying {
+            // Use the translation window size immediately on a normal relaunch.
+            window.setContentSize(.init(width: 620, height: 530))
+        }
         window.center()
         updateLevel()
         showWindow()
@@ -60,6 +63,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         hub = TranslationHub(prefs: prefs, board: .general, modelURL: model.files.installed)
         hub.clip.activity = { [weak self] in self?.animation?.setBusy($0) }
         let root = TranslationWindow(hub: hub, settings: { [weak self] in self?.showSettings() })
+        let size = window.contentLayoutRect.size
+        if size.height < 375 {
+            window.setContentSize(.init(width: max(size.width, 620), height: 530))
+            window.center()
+        }
         window.contentView = NSHostingView(rootView: root)
         window.contentMinSize = .init(width: 480, height: 375)
         makePopover()
@@ -160,32 +168,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let guide = hub == nil ? ui[.setupRequired] : ui[.helpIntro]
         help.informativeText = guide + "\n\nBuilt with PLaMo"
         help.addButton(withTitle: ui[.close])
-        help.addButton(withTitle: ui[.licenseButton])
-        help.beginSheetModal(for: window) { [weak self] response in
-            if response == .alertSecondButtonReturn { self?.showLicense() }
+        help.addButton(withTitle: ui[.licenseTitle] + " ↗")
+        let url = ui.modelLicenseURL
+        help.beginSheetModal(for: window) { response in
+            if response == .alertSecondButtonReturn { NSWorkspace.shared.open(url) }
         }
-    }
-
-    private func showLicense() {
-        guard
-            let url = Bundle.main.url(
-                forResource: "PLaMo-" + ui.code, withExtension: "txt", subdirectory: "Licenses"),
-            let terms = try? String(contentsOf: url, encoding: .utf8)
-        else { return }
-        let alert = NSAlert()
-        alert.messageText = ui[.licenseTitle]
-        let scroll = NSScrollView(frame: NSRect(x: 0, y: 0, width: 440, height: 310))
-        let text = NSTextView(frame: scroll.bounds)
-        text.isEditable = false
-        text.writingToolsBehavior = .none
-        text.font = .systemFont(ofSize: 13)
-        text.string = terms
-        text.textContainerInset = .init(width: 7, height: 7)
-        scroll.documentView = text
-        scroll.hasVerticalScroller = true
-        alert.accessoryView = scroll
-        alert.addButton(withTitle: ui[.close])
-        alert.beginSheetModal(for: window)
     }
 
     private func makeMenus() {

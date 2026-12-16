@@ -29,15 +29,13 @@ struct Setup: View {
                     .buttonStyle(.borderless).accessibilityLabel(ui[.settings]).help(ui[.settings])
             }
             Text(ui[.setupDetail]).fixedSize(horizontal: false, vertical: true)
-            Text(ui[.licenseTitle]).font(.headline)
-            ScrollView {
-                Text(verbatim: model.license?.text(ui) ?? ui[.licenseMissing])
-                    .font(.callout).lineSpacing(3).textSelection(.enabled)
-                    .frame(maxWidth: .infinity, alignment: .leading).padding(14)
+            Link(destination: ui.modelLicenseURL) {
+                HStack(spacing: 4) {
+                    Text(ui[.licenseTitle])
+                    Image(systemName: "arrow.up.right").imageScale(.small)
+                }
             }
-            .frame(maxWidth: .infinity, minHeight: 90, idealHeight: 220, maxHeight: .infinity)
-            .background(Color(nsColor: .textBackgroundColor), in: RoundedRectangle(cornerRadius: 7))
-            .overlay(RoundedRectangle(cornerRadius: 7).stroke(.separator))
+            Spacer(minLength: 0)
             if case .failed(let key) = model.phase {
                 Label(ui[key], systemImage: "exclamationmark.triangle").foregroundStyle(.red)
                     .fixedSize(horizontal: false, vertical: true)
@@ -59,7 +57,7 @@ struct Setup: View {
             case .consent, .failed:
                 Toggle(ui[.enableWatching], isOn: $prefs.onCopy).toggleStyle(.checkbox)
                 Toggle(ui[.acceptLicense], isOn: $model.agreed)
-                    .toggleStyle(.checkbox).disabled(model.license == nil)
+                    .toggleStyle(.checkbox)
                 HStack {
                     Text("Built with PLaMo").font(.caption).foregroundStyle(.secondary)
                     Spacer()

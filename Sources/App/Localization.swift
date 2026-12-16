@@ -13,7 +13,7 @@ enum InterfaceLanguage: String, CaseIterable {
 // Keep notices as keys until display so an active alert can change language.
 enum UIKey: String, CaseIterable {
     case setup, setupDetail, acceptLicense, download, downloading, verifying, cancel
-    case quitShort, licenseMissing, setupRequired, storageError, downloadError, integrityError
+    case quitShort, setupRequired, storageError, downloadError, integrityError
     case settings, settingsMenu, general, appLanguage, systemLanguage, alwaysOnTop
     case clipboard, onOpen, onCopy, copyNote, clipboardNote, enableWatching, characterLimit
     case target, automatic, japanese, english, autoHint, source
@@ -26,7 +26,7 @@ enum UIKey: String, CaseIterable {
     case translateClipboard, openSettings, openWindow, showWindow, copyAndClose, quit
     case hide, help, helpIntro
     case edit, selectAll, window
-    case close, minimize, licenseButton, licenseTitle, waiting
+    case close, minimize, licenseTitle, waiting
     case changed, unsupported, concealed, tooLong, tooLongMax, empty
     case size, load, context, inference, truncated, noText
 }
@@ -41,6 +41,10 @@ struct InterfaceStrings {
 
     static func forLanguage(_ language: InterfaceLanguage) -> InterfaceStrings {
         language.resolved() == .ja ? japanese : english
+    }
+
+    var modelLicenseURL: URL {
+        URL(string: "https://plamo.preferredai.jp/info/plamo-community-license-\(code)")!
     }
 
     private init(code: String) {

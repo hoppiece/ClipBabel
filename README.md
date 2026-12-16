@@ -24,7 +24,7 @@ You'll need an **Apple silicon Mac running macOS 15 or later**, the Xcode Comman
 
    The first build downloads the llama.cpp runtime from GitHub. It builds and signs the app locally and installs it in your user account’s Applications folder.
 3. On first launch, choose **Translate on Copy** if you want every new text selection you copy to be translated in the background. This option is off by default.
-4. Read the [PLaMo Community License](Licenses/PLaMo-en.txt). If you agree, select the agreement checkbox and click **Download**. Clip Babel downloads the model from PFN on Hugging Face and verifies it. After that, you can translate offline.
+4. Open the [PLaMo Community License](https://plamo.preferredai.jp/info/plamo-community-license-en) in your browser. If you agree, select the agreement checkbox and click **Download**. Clip Babel downloads the model from PFN on Hugging Face and verifies it. After that, you can translate offline.
 
 ## Translate
 

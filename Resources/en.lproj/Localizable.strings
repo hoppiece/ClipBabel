@@ -68,7 +68,6 @@
 "window" = "Window";
 "close" = "Close";
 "minimize" = "Minimize";
-"licenseButton" = "License";
 "licenseTitle" = "PLaMo Community License";
 
 /* Notices */
@@ -90,13 +89,12 @@
 /* Model setup */
 "setup" = "Set Up Translation";
 "setupDetail" = "Download the model from PFN on Hugging Face.\nClip Babel translates on this Mac without sending your text or translations.";
-"acceptLicense" = "I agree to the PLaMo Community License.";
+"acceptLicense" = "I agree to the model license.";
 "download" = "Download";
 "downloading" = "Downloading…";
 "verifying" = "Verifying model…";
 "cancel" = "Cancel";
 "quitShort" = "Quit";
-"licenseMissing" = "The license is missing. Reinstall the app.";
 "setupRequired" = "Open Clip Babel to set up the translation model.";
 "storageError" = "Couldn’t save the model. Check available disk space.";
 "downloadError" = "Download failed. Check your connection and disk space, then try again.";

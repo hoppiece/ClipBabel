@@ -23,6 +23,10 @@ struct SetupTests {
         for language in [InterfaceLanguage.en, .ja] {
             let ui = InterfaceStrings.forLanguage(language)
             check(
+                ui.modelLicenseURL.absoluteString
+                    == "https://plamo.preferredai.jp/info/plamo-community-license-\(language.rawValue)",
+                "PFN license link in " + ui.code)
+            check(
                 UIKey.allCases.allSatisfy { !ui[$0].isEmpty && ui[$0] != $0.rawValue },
                 "All labels present in " + ui.code)
         }
@@ -30,11 +34,19 @@ struct SetupTests {
             ModelSpec.allows(ModelSpec.url) && ModelSpec.allows(URL(string: "https://us.aws.cdn.hf.co/x")!)
                 && !ModelSpec.allows(URL(string: "https://not-hf.co.example.com/x")!)
                 && !ModelSpec.allows(URL(string: "http://huggingface.co/x")!), "HTTPS redirect policy")
-        let broken = ModelStore(files: files, license: nil, defaults: defaults)
-        broken.checkInstallation()
-        broken.agreed = true
-        broken.download()
-        check(!broken.canDownload && broken.phase == .failed(.licenseMissing), "License text required")
+        let previous = "262b7aa32e6e25d71eb8163cde3e55bba1fee8ee528aaac16430951634f606d5"
+        let original =
+            "plamo-community-license/1/1ffd9073afcc70e35ccc942428aa2b73d7aa2b9ea779bf504b775369e0276c13"
+        check(
+            ModelConsent.accepts(previous, for: original)
+                && !ModelConsent.accepts(previous, for: original + "-different")
+                && !ModelConsent.accepts(nil, for: original),
+            "Only the matching legacy model carries over consent")
+        check(
+            Bundle.main.url(forResource: "PLaMo-en", withExtension: "txt", subdirectory: "Licenses") == nil
+                && Bundle.main.url(forResource: "PLaMo-ja", withExtension: "txt", subdirectory: "Licenses")
+                    == nil,
+            "No bundled copies of the model terms")
         let store = ModelStore(files: files, defaults: defaults)
         store.checkInstallation()
         store.download()
@@ -62,8 +74,8 @@ struct SetupTests {
         defaults.set("old", forKey: ModelStore.receiptKey)
         let changed = ModelStore(files: files, defaults: defaults)
         changed.checkInstallation()
-        check(changed.phase == .consent, "Changed license requires consent")
-        defaults.set(store.license!.receipt, forKey: ModelStore.receiptKey)
+        check(changed.phase == .consent, "Unrecognized receipt requires consent")
+        defaults.set(ModelConsent.receipt, forKey: ModelStore.receiptKey)
         try Data(repeating: 7, count: Int(ModelSpec.size)).write(to: files.installed)
         let corrupt = ModelStore(files: files, defaults: defaults)
         corrupt.checkInstallation()

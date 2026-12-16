@@ -1,29 +1,6 @@
 import CryptoKit
 import Foundation
 
-struct LicenseText {
-    let japanese: String
-    let english: String
-    let receipt: String
-
-    init?(resources: URL? = Bundle.main.resourceURL) {
-        guard let licenses = resources?.appendingPathComponent("Licenses"),
-            let ja = try? String(
-                contentsOf: licenses.appendingPathComponent("PLaMo-ja.txt"), encoding: .utf8),
-            let en = try? String(
-                contentsOf: licenses.appendingPathComponent("PLaMo-en.txt"), encoding: .utf8),
-            !ja.isEmpty, !en.isEmpty
-        else { return nil }
-        japanese = ja
-        english = en
-        // Any change to either text or the weights requires a new choice.
-        let material = [ja, en, ModelSpec.sha256].joined(separator: "\0")
-        receipt = SHA256.hash(data: Data(material.utf8)).hex
-    }
-
-    func text(_ ui: InterfaceStrings) -> String { ui.code == "ja" ? japanese : english }
-}
-
 extension Digest {
     fileprivate var hex: String { map { String(format: "%02x", $0) }.joined() }
 }

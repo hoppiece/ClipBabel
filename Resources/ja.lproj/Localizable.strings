@@ -68,7 +68,6 @@
 "window" = "ウインドウ";
 "close" = "閉じる";
 "minimize" = "しまう";
-"licenseButton" = "利用条件";
 "licenseTitle" = "PLaMo コミュニティライセンス";
 
 /* Notices */
@@ -90,13 +89,12 @@
 /* Model setup */
 "setup" = "翻訳モデルの設定";
 "setupDetail" = "モデルは PFN の Hugging Face ページから取得します。\n翻訳はこの Mac 内で行い、原文や訳文は送信しません。";
-"acceptLicense" = "PLaMo コミュニティライセンスに同意します";
+"acceptLicense" = "モデルの利用条件に同意します";
 "download" = "ダウンロード";
 "downloading" = "ダウンロード中…";
 "verifying" = "モデルを確認中…";
 "cancel" = "キャンセル";
 "quitShort" = "終了";
-"licenseMissing" = "ライセンスを読み込めません。アプリを再インストールしてください。";
 "setupRequired" = "Clip Babel を開き、翻訳モデルを設定してください。";
 "storageError" = "モデルを保存できません。空き容量を確認してください。";
 "downloadError" = "ダウンロードできませんでした。接続と空き容量を確認して、もう一度お試しください。";

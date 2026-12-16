@@ -31,10 +31,10 @@ The optional test validates the model digest, translates fixed samples and check
 - **Sources/Downloader** contains the sandboxed XPC service. The app passes a write-only handle to a temporary file. The service only requests the pinned model, following HTTPS redirects within the approved domains.
 - **Sources/Shared** defines the XPC interface and the model revision, size and hash. Keep the interface independent of source text, clipboard contents and translation results.
 - **Resources** contains the property lists, entitlements, icon and Japanese and English string tables. Add new UI keys in Localization.swift and update both languages.
-- **Licenses** holds verbatim third-party license texts. Keep the Apache license at the repository root.
+- **Licenses** contains the llama.cpp license. Link to PFN’s current model terms in both languages. Keep the Apache license at the repository root.
 
 ## Before submitting changes
 
 Run the tests and build. For UI work, check both languages and the smallest supported window size. Include reproduction steps with synthetic text. Leave model weights, downloaded frameworks, signing credentials and personal data out of commits.
 
-When updating the model, check both license texts against the pinned PFN revision. Verify the filename, byte count and SHA-256, update third-party notices, and test consent with a clean installation. Changing the license text or weight digest invalidates the local receipt.
+When updating the model, check the Japanese and English license links on PFN’s model card. Verify the filename, byte count and SHA-256, update third-party notices, and test consent with a clean installation. A new weight digest requires consent again. If a change in terms calls for fresh consent, bump the version in `ModelConsent.receipt`. The app never polls the license pages.

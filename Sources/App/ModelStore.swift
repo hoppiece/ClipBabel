@@ -1,6 +1,20 @@
 import Combine
 import Foundation
 
+// Reading the terms is a browser action. Launch and consent checks stay offline.
+enum ModelConsent {
+    static let receipt = "plamo-community-license/1/\(ModelSpec.sha256)"
+
+    static func accepts(_ saved: String?, for current: String = receipt) -> Bool {
+        if saved == current { return true }
+        // The first release hashed the bundled terms with this specific model.
+        // Accept that exact pair until the model or the consent version changes.
+        return current
+            == "plamo-community-license/1/1ffd9073afcc70e35ccc942428aa2b73d7aa2b9ea779bf504b775369e0276c13"
+            && saved == "262b7aa32e6e25d71eb8163cde3e55bba1fee8ee528aaac16430951634f606d5"
+    }
+}
+
 @MainActor
 final class ModelStore: ObservableObject {
     enum Phase: Equatable {
@@ -8,7 +22,6 @@ final class ModelStore: ObservableObject {
         case failed(UIKey)
     }
     static let receiptKey = "modelLicenseReceipt"
-    let license: LicenseText?
     let files: ModelFiles
     @Published private(set) var phase = Phase.consent
     @Published private(set) var progress = 0.0
@@ -16,7 +29,7 @@ final class ModelStore: ObservableObject {
     var didBecomeReady: (() -> Void)?
     var ready: Bool { phase == .ready }
     var canDownload: Bool {
-        guard license != nil, agreed else { return false }
+        guard agreed else { return false }
         switch phase {
         case .consent, .failed: return true
         default: return false
@@ -31,12 +44,8 @@ final class ModelStore: ObservableObject {
     private var monitor: Task<Void, Never>?
     private var verifier: Task<Bool, Never>?
 
-    init(
-        files: ModelFiles = .standard, license: LicenseText? = LicenseText(),
-        defaults: UserDefaults = .standard
-    ) {
+    init(files: ModelFiles = .standard, defaults: UserDefaults = .standard) {
         self.files = files
-        self.license = license
         self.defaults = defaults
     }
 
@@ -44,11 +53,7 @@ final class ModelStore: ObservableObject {
     func checkInstallation() {
         guard phase == .consent else { return }
         files.removeAbandonedTransfers()
-        guard let license else {
-            phase = .failed(.licenseMissing)
-            return
-        }
-        guard defaults.string(forKey: Self.receiptKey) == license.receipt,
+        guard ModelConsent.accepts(defaults.string(forKey: Self.receiptKey)),
             FileManager.default.fileExists(atPath: files.installed.path)
         else { return }
         verify(files.installed, installing: false)
@@ -109,7 +114,7 @@ final class ModelStore: ObservableObject {
         verifier = check
         Task { [weak self] in
             let valid = await check.value
-            guard let self, generation == id, let license else { return }
+            guard let self, generation == id else { return }
             verifier = nil
             guard valid else {
                 fail(.integrityError)
@@ -125,7 +130,7 @@ final class ModelStore: ObservableObject {
                     return
                 }
                 temporaryURL = nil
-                defaults.set(license.receipt, forKey: Self.receiptKey)
+                defaults.set(ModelConsent.receipt, forKey: Self.receiptKey)
             }
             phase = .ready
             didBecomeReady?()
