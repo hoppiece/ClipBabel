@@ -1,0 +1,103 @@
+/* Settings */
+"settings" = "Settings";
+"settingsMenu" = "Settings…";
+"general" = "General";
+"appLanguage" = "App Language";
+"systemLanguage" = "System Default";
+"alwaysOnTop" = "Always on Top";
+"clipboard" = "Clipboard";
+"onOpen" = "Translate When Opening the Menu";
+"enableWatching" = "Translate on Copy, even when the window is closed";
+"onCopy" = "Translate on Copy";
+"copyNote" = "Newly copied text is translated even when the window is closed.";
+"clipboardNote" = "Items marked as confidential are skipped.";
+"characterLimit" = "Character Limit";
+
+/* Translation */
+"target" = "Translate to";
+"automatic" = "Auto";
+"japanese" = "Japanese";
+"english" = "English";
+"autoHint" = "Translate Japanese to English and English to Japanese";
+"source" = "Source";
+"translation" = "Translation";
+"stop" = "Stop";
+"clear" = "Clear Translation";
+"copy" = "Copy";
+"copyTranslation" = "Copy Translation";
+"copied" = "Copied";
+"preparing" = "Preparing…";
+"translating" = "Translating…";
+"retry" = "Try Again";
+"again" = "Translate Again";
+"fewerLines" = "Fewer lines than the source.";
+"byParagraph" = "Translate by Paragraph";
+"local" = "On This Mac";
+
+/* Stats */
+"characters" = "%@ characters";
+"oneCharacter" = "1 character";
+"tokens" = "%@ tokens";
+"oneToken" = "1 token";
+"counts" = "Source characters and tokens";
+"segments" = "%@ segments";
+"seconds" = "%.1f s";
+"outputCount" = "Total time and output size (%@)";
+"memory" = "Resident memory (RSS)";
+"speed" = "Generated tokens per second";
+
+/* Clipboard panel */
+"refresh" = "Reload Clipboard";
+"more" = "More";
+"loading" = "Loading…";
+"waiting" = "Copy text in another app to see the translation here.";
+"manual" = "Copy some text, then click Translate Clipboard.";
+"translateClipboard" = "Translate Clipboard";
+"openSettings" = "Open Settings…";
+"openWindow" = "Open in Window";
+"showWindow" = "Show Translator";
+"copyAndClose" = "Copy Translation and Close";
+
+/* App menus and help */
+"quit" = "Quit Clip Babel";
+"hide" = "Hide Clip Babel";
+"help" = "Clip Babel Help";
+"helpIntro" = "Copy text, then click the Clip Babel icon in the menu bar.\n\nTurn on Translate on Copy in Settings to follow each new copy. The original stays on your clipboard until you copy the translation.";
+"edit" = "Edit";
+"selectAll" = "Select All";
+"window" = "Window";
+"close" = "Close";
+"minimize" = "Minimize";
+"licenseButton" = "License";
+"licenseTitle" = "PLaMo Community License";
+
+/* Notices */
+"changed" = "The clipboard changed. Reload it to try again.";
+"unsupported" = "No text on the clipboard.";
+"concealed" = "This clipboard item is marked as confidential or temporary.";
+"tooLong" = "Text exceeds %@. Split it into sections or raise the limit.";
+"tooLongMax" = "Text exceeds %@. Split it into sections.";
+
+/* Translation errors */
+"empty" = "Copy some text to translate.";
+"size" = "The text is too long. Translate it in sections.";
+"load" = "Couldn’t load the model. Restart Clip Babel.";
+"context" = "Not enough memory. Close other apps and try again.";
+"inference" = "Translation failed. Try a shorter passage.";
+"truncated" = "The translation is too long. Split the source into sections.";
+"noText" = "No translation was returned. Choose a target language and try again.";
+
+/* Model setup */
+"setup" = "Set Up Translation";
+"setupDetail" = "Download the model from PFN on Hugging Face.\nClip Babel translates on this Mac without sending your text or translations.";
+"acceptLicense" = "I agree to the PLaMo Community License.";
+"download" = "Download";
+"downloading" = "Downloading…";
+"verifying" = "Verifying model…";
+"cancel" = "Cancel";
+"quitShort" = "Quit";
+"licenseMissing" = "The license is missing. Reinstall the app.";
+"setupRequired" = "Open Clip Babel to set up the translation model.";
+"storageError" = "Couldn’t save the model. Check available disk space.";
+"downloadError" = "Download failed. Check your connection and disk space, then try again.";
+"integrityError" = "Model verification failed. Download it again.";

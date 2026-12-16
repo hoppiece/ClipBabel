@@ -1,0 +1,40 @@
+# Developing Clip Babel
+
+## Build
+
+Use Apple silicon, macOS 15 or later, and Xcode Command Line Tools with a macOS 15 or newer SDK. From the repository root, run the following commands.
+
+    make build
+    open ".build/Clip Babel.app"
+
+Run `make install` to build and install in `~/Applications`. Set `INSTALL_DIR` to choose another directory. Quit Clip Babel before updating.
+
+The first build fetches the pinned llama.cpp XCFramework from GitHub and checks its SHA-256. For an offline build, place the archive named in [Scripts/dependencies.sh](Scripts/dependencies.sh) in .build/ first. Builds are ad hoc signed for local use. Developer ID signing, notarization and distribution are separate steps.
+
+## Icon
+
+Edit **Sources/App/ClipMark.swift** to change the vector artwork used in the menu bar and app icon. Run **make icon** on macOS to regenerate **Resources/ClipBabel.icns** and include it with the source change. Use **make build** to update the app bundle.
+
+## Tests
+
+Run **make test** to exercise setup on macOS. It uses a separate sandbox, a temporary directory, and a local URLProtocol fixture inside an XPC service without network permissions. No model, license acceptance or clipboard access is needed. Tests cover missing consent, cancellation, installation, receipt changes, corruption, recovery and both UI languages.
+
+To check translation with an existing Q4_K_M file whose license you have accepted, run the following command with its absolute path.
+
+    make test-model MODEL="/path/to/plamo-3-translate-2b-Q4_K_M.gguf"
+
+The optional test validates the model digest, translates fixed samples and checks input limits, the 4,000-token boundary and context resets. It also checks rapid copies, automatic and manual translation, and skipped clipboard items using an isolated pasteboard. It does not install the model or change the app’s license receipt.
+
+## Project layout
+
+- **Sources/App** contains the SwiftUI and AppKit interface, translation worker, consent and model storage. The main app is sandboxed without network permissions.
+- **Sources/Downloader** contains the sandboxed XPC service. The app passes a write-only handle to a temporary file. The service only requests the pinned model, following HTTPS redirects within the approved domains.
+- **Sources/Shared** defines the XPC interface and the model revision, size and hash. Keep the interface independent of source text, clipboard contents and translation results.
+- **Resources** contains the property lists, entitlements, icon and Japanese and English string tables. Add new UI keys in Localization.swift and update both languages.
+- **Licenses** holds verbatim third-party license texts. Keep the Apache license at the repository root.
+
+## Before submitting changes
+
+Run the tests and build. For UI work, check both languages and the smallest supported window size. Include reproduction steps with synthetic text. Leave model weights, downloaded frameworks, signing credentials and personal data out of commits.
+
+When updating the model, check both license texts against the pinned PFN revision. Verify the filename, byte count and SHA-256, update third-party notices, and test consent with a clean installation. Changing the license text or weight digest invalidates the local receipt.

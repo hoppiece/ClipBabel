@@ -1,0 +1,95 @@
+import CryptoKit
+import Foundation
+
+struct LicenseText {
+    let japanese: String
+    let english: String
+    let receipt: String
+
+    init?(resources: URL? = Bundle.main.resourceURL) {
+        guard let licenses = resources?.appendingPathComponent("Licenses"),
+            let ja = try? String(
+                contentsOf: licenses.appendingPathComponent("PLaMo-ja.txt"), encoding: .utf8),
+            let en = try? String(
+                contentsOf: licenses.appendingPathComponent("PLaMo-en.txt"), encoding: .utf8),
+            !ja.isEmpty, !en.isEmpty
+        else { return nil }
+        japanese = ja
+        english = en
+        // Any change to either text or the weights requires a new choice.
+        let material = [ja, en, ModelSpec.sha256].joined(separator: "\0")
+        receipt = SHA256.hash(data: Data(material.utf8)).hex
+    }
+
+    func text(_ ui: InterfaceStrings) -> String { ui.code == "ja" ? japanese : english }
+}
+
+extension Digest {
+    fileprivate var hex: String { map { String(format: "%02x", $0) }.joined() }
+}
+
+struct ModelFiles: Sendable {
+    let directory: URL
+    var installed: URL { directory.appendingPathComponent(ModelSpec.filename) }
+    static let standard = ModelFiles(
+        directory: URL.applicationSupportDirectory
+            .appendingPathComponent("ClipBabel/Models", isDirectory: true))
+
+    func prepare() throws -> (URL, FileHandle) {
+        let manager = FileManager.default
+        try manager.createDirectory(at: directory, withIntermediateDirectories: true)
+        var location = directory
+        var values = URLResourceValues()
+        values.isExcludedFromBackup = true
+        try? location.setResourceValues(values)
+        let path = directory.appendingPathComponent(UUID().uuidString + ".partial")
+        guard manager.createFile(atPath: path.path, contents: nil, attributes: [.posixPermissions: 0o600])
+        else { throw CocoaError(.fileWriteUnknown) }
+        do { return (path, try FileHandle(forWritingTo: path)) } catch {
+            try? manager.removeItem(at: path)
+            throw error
+        }
+    }
+
+    func removeAbandonedTransfers() {
+        let manager = FileManager.default
+        let files = (try? manager.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)) ?? []
+        for url in files
+        where url.pathExtension == "partial"
+            && UUID(uuidString: url.deletingPathExtension().lastPathComponent) != nil
+        {
+            try? manager.removeItem(at: url)
+        }
+    }
+
+    static func byteCount(_ url: URL) -> Int64 {
+        let attributes = try? FileManager.default.attributesOfItem(atPath: url.path)
+        return (attributes?[.size] as? NSNumber)?.int64Value ?? -1
+    }
+
+    static func verify(_ file: URL) -> Bool {
+        guard byteCount(file) == ModelSpec.size,
+            (try? file.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true,
+            let stream = try? FileHandle(forReadingFrom: file)
+        else { return false }
+        defer { try? stream.close() }
+        var digest = SHA256()
+        do {
+            while let data = try stream.read(upToCount: 4 * 1024 * 1024), !data.isEmpty {
+                if Task.isCancelled { return false }
+                digest.update(data: data)
+            }
+        } catch { return false }
+        return digest.finalize().hex == ModelSpec.sha256
+    }
+
+    // The verified partial and final paths are in the same directory.
+    func install(_ file: URL) throws {
+        let manager = FileManager.default
+        if manager.fileExists(atPath: installed.path) {
+            _ = try manager.replaceItemAt(installed, withItemAt: file)
+        } else {
+            try manager.moveItem(at: file, to: installed)
+        }
+    }
+}

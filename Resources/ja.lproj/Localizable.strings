@@ -1,0 +1,103 @@
+/* Settings */
+"settings" = "設定";
+"settingsMenu" = "設定…";
+"general" = "一般";
+"appLanguage" = "表示言語";
+"systemLanguage" = "システムに合わせる";
+"alwaysOnTop" = "最前面に表示";
+"clipboard" = "クリップボード";
+"onOpen" = "メニューを開いたときに翻訳";
+"enableWatching" = "コピー時に翻訳（ウインドウを閉じている間も動作）";
+"onCopy" = "コピー時に翻訳";
+"copyNote" = "ウインドウを閉じても、新しくコピーした文章を翻訳します。";
+"clipboardNote" = "機密指定のある項目は読み込みません。";
+"characterLimit" = "文字数の上限";
+
+/* Translation */
+"target" = "翻訳先";
+"automatic" = "日英自動";
+"japanese" = "日本語";
+"english" = "英語";
+"autoHint" = "日本語は英語に、英語は日本語に翻訳";
+"source" = "原文";
+"translation" = "訳文";
+"stop" = "中止";
+"clear" = "表示をクリア";
+"copy" = "コピー";
+"copyTranslation" = "訳文をコピー";
+"copied" = "コピー済み";
+"preparing" = "準備中…";
+"translating" = "翻訳中…";
+"retry" = "再試行";
+"again" = "もう一度翻訳";
+"fewerLines" = "原文より行数が少なくなっています。";
+"byParagraph" = "段落ごとに再翻訳";
+"local" = "この Mac 内で翻訳";
+
+/* Stats */
+"characters" = "%@ 文字";
+"oneCharacter" = "1 文字";
+"tokens" = "%@ トークン";
+"oneToken" = "1 トークン";
+"counts" = "原文の文字数とトークン数";
+"segments" = "%@ 区間";
+"seconds" = "%.1f 秒";
+"outputCount" = "処理時間と出力トークン数（%@）";
+"memory" = "常駐メモリ使用量（RSS）";
+"speed" = "1秒あたりの生成トークン数";
+
+/* Clipboard panel */
+"refresh" = "クリップボードを再読み込み";
+"more" = "その他";
+"loading" = "読み込み中…";
+"waiting" = "ほかのアプリで文章をコピーすると、ここに訳文が表示されます。";
+"manual" = "文章をコピーして「クリップボードを翻訳」を押してください。";
+"translateClipboard" = "クリップボードを翻訳";
+"openSettings" = "設定を開く…";
+"openWindow" = "ウインドウで開く";
+"showWindow" = "翻訳ウインドウを表示";
+"copyAndClose" = "訳文をコピーして閉じる";
+
+/* App menus and help */
+"quit" = "Clip Babel を終了";
+"hide" = "Clip Babel を隠す";
+"help" = "Clip Babel の使い方";
+"helpIntro" = "文章をコピーし、メニューバーの翻訳アイコンをクリックします。\n\n続けて翻訳するには、設定で「コピー時に翻訳」をオンにします。訳文をコピーするまで、クリップボードの原文は変わりません。";
+"edit" = "編集";
+"selectAll" = "すべてを選択";
+"window" = "ウインドウ";
+"close" = "閉じる";
+"minimize" = "しまう";
+"licenseButton" = "利用条件";
+"licenseTitle" = "PLaMo コミュニティライセンス";
+
+/* Notices */
+"changed" = "コピー内容が変わりました。もう一度読み込んでください。";
+"unsupported" = "クリップボードにテキストがありません。";
+"concealed" = "機密または一時データとして指定された項目は読み込めません。";
+"tooLong" = "%@を超えています。文章を分けるか、上限を変更してください。";
+"tooLongMax" = "%@を超えています。文章を分けてください。";
+
+/* Translation errors */
+"empty" = "翻訳したい文章をコピーしてください。";
+"size" = "文章が長すぎます。分けて翻訳してください。";
+"load" = "モデルを開けません。Clip Babel を再起動してください。";
+"context" = "メモリが不足しています。ほかのアプリを閉じてもう一度お試しください。";
+"inference" = "翻訳できませんでした。文章を短くしてもう一度お試しください。";
+"truncated" = "訳文が長すぎます。原文を分けて翻訳してください。";
+"noText" = "訳文がありません。翻訳先を指定してもう一度お試しください。";
+
+/* Model setup */
+"setup" = "翻訳モデルの設定";
+"setupDetail" = "モデルは PFN の Hugging Face ページから取得します。\n翻訳はこの Mac 内で行い、原文や訳文は送信しません。";
+"acceptLicense" = "PLaMo コミュニティライセンスに同意します";
+"download" = "ダウンロード";
+"downloading" = "ダウンロード中…";
+"verifying" = "モデルを確認中…";
+"cancel" = "キャンセル";
+"quitShort" = "終了";
+"licenseMissing" = "ライセンスを読み込めません。アプリを再インストールしてください。";
+"setupRequired" = "Clip Babel を開き、翻訳モデルを設定してください。";
+"storageError" = "モデルを保存できません。空き容量を確認してください。";
+"downloadError" = "ダウンロードできませんでした。接続と空き容量を確認して、もう一度お試しください。";
+"integrityError" = "モデルの検証に失敗しました。もう一度ダウンロードしてください。";
