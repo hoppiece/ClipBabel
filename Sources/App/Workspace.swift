@@ -141,6 +141,21 @@ struct TextPane: NSViewRepresentable {
     let content: String
     let label: String
     let ui: InterfaceStrings
+    var fittingHeightLimit: CGFloat? = nil
+
+    func sizeThatFits(_ proposal: ProposedViewSize, nsView: NSScrollView, context: Context) -> CGSize? {
+        guard let limit = fittingHeightLimit, let width = proposal.width, width.isFinite, width > 0,
+            let view = nsView.documentView as? LocalTextView
+        else { return nil }
+        // Measure only the beginning of a long translation during streaming.
+        // The complete string stays in the selectable, scrollable text view.
+        let sample = String(decoding: content.utf8.prefix(8192), as: UTF8.self)
+        let bounds = (sample as NSString).boundingRect(
+            with: CGSize(width: width, height: limit),
+            options: [.usesLineFragmentOrigin, .usesFontLeading], attributes: view.typingAttributes)
+        let height = ceil(bounds.height) + 2 * view.textContainerInset.height
+        return CGSize(width: width, height: min(proposal.height ?? height, height))
+    }
 
     func makeNSView(context: Context) -> NSScrollView {
         let scroll = NSScrollView()

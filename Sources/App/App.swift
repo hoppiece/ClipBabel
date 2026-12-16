@@ -70,7 +70,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         window.contentView = NSHostingView(rootView: root)
         window.contentMinSize = .init(width: 480, height: 375)
-        makePopover()
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
@@ -135,6 +134,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return
         }
         hub.read(.open)
+        // On a mirrored menu bar the status item's window can belong to another display.
+        let screen =
+            NSScreen.screens.first { $0.frame.contains(NSEvent.mouseLocation) }
+            ?? button.window?.screen ?? NSScreen.main
+        makePopover(hub: hub, screenHeight: screen?.visibleFrame.height ?? 800)
         NSApp.activate()
         popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
         popover.contentViewController?.view.window?.makeKey()
@@ -213,16 +217,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    private func makePopover() {
+    private func makePopover(hub: TranslationHub, screenHeight: CGFloat) {
         popover.behavior = .transient
         // A close followed by an immediate reopen should never lose the second click.
         popover.animates = false
         let quick = QuickPanel(
-            hub: hub, show: { [weak self] in self?.showWindow() },
+            hub: hub, screenHeight: screenHeight, show: { [weak self] in self?.showWindow() },
             settings: { [weak self] in self?.showSettings() },
             close: { [weak self] in self?.popover.close() },
             quit: { NSApp.terminate(nil) })
         popover.contentViewController = NSHostingController(rootView: quick)
-        popover.contentSize = NSSize(width: 384, height: 336)
     }
 }

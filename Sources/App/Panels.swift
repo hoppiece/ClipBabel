@@ -35,6 +35,7 @@ struct SettingsPane: View {
 
 struct QuickPanel: View {
     @ObservedObject var hub: TranslationHub
+    let screenHeight: CGFloat
     let show: () -> Void
     let settings: () -> Void
     var close: () -> Void = {}
@@ -42,8 +43,8 @@ struct QuickPanel: View {
 
     var body: some View {
         QuickContent(
-            hub: hub, state: hub.clip, prefs: hub.prefs, show: show, settings: settings, close: close,
-            quit: quit)
+            hub: hub, state: hub.clip, prefs: hub.prefs, screenHeight: screenHeight,
+            show: show, settings: settings, close: close, quit: quit)
     }
 }
 
@@ -51,6 +52,11 @@ private struct QuickContent: View {
     @ObservedObject var hub: TranslationHub
     @ObservedObject var state: Workspace
     @ObservedObject var prefs: Preferences
+    let screenHeight: CGFloat
+    // Keep the controls stable for the first two lines. Leave room for the menu
+    // bar, the popover arrow and the bottom of the display on smaller screens.
+    private let minimumHeight: CGFloat = 252
+    private var maximumHeight: CGFloat { max(minimumHeight, min(600, floor(screenHeight * 0.75))) }
     private var ui: InterfaceStrings { prefs.ui }
     let show: () -> Void
     let settings: () -> Void
@@ -123,7 +129,7 @@ private struct QuickContent: View {
                         .buttonStyle(.link).font(.caption).help(ui[.fewerLines])
                 }
                 TextPane(
-                    content: state.output, label: ui[.translation], ui: ui)
+                    content: state.output, label: ui[.translation], ui: ui, fittingHeightLimit: maximumHeight)
             }
         }.padding(.horizontal, 16).padding(.vertical, 12)
     }
@@ -151,7 +157,7 @@ private struct QuickContent: View {
                         }
                     }.padding(24)
                 }
-            }.frame(maxWidth: .infinity, maxHeight: .infinity).background(
+            }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: valid ? .top : .center).background(
                 Color(nsColor: .textBackgroundColor))
             Divider()
             HStack {
@@ -172,8 +178,12 @@ private struct QuickContent: View {
                     .keyboardShortcut(.defaultAction).help(ui.shortcut(.copyAndClose, "↩"))
                     .disabled(!valid || state.busy || state.output.isEmpty)
             }.frame(height: 48).padding(.horizontal, 16)
-        }.frame(width: 384, height: 336).background(Color(nsColor: .windowBackgroundColor))
-            .environment(\.locale, ui.locale)
+        }
+        .frame(width: 384)
+        .frame(minHeight: minimumHeight, maxHeight: maximumHeight)
+        .fixedSize(horizontal: false, vertical: true)
+        .background(Color(nsColor: .windowBackgroundColor))
+        .environment(\.locale, ui.locale)
     }
 }
 
