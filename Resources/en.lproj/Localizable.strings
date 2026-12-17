@@ -58,7 +58,7 @@
 "segments" = "%@ segments";
 "seconds" = "%.1f s";
 "outputCount" = "Total time and output size (%@)";
-"memory" = "App memory footprint";
+"memory" = "Resident memory";
 "speed" = "Generated tokens per second";
 
 /* Clipboard panel */

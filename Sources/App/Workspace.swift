@@ -409,8 +409,20 @@ enum MemoryUsage {
             }
         }
         guard status == KERN_SUCCESS else { return "—" }
-        let mib = Double(vm.phys_footprint) / 1_048_576
+        let mib = Double(vm.resident_size) / 1_048_576
         return mib >= 1024 ? String(format: "%.2f GiB", mib / 1024) : String(format: "%.0f MiB", mib)
+    }
+}
+
+struct MemoryReadout: View {
+    let ui: InterfaceStrings
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 1)) { _ in
+            let value = MemoryUsage.current
+            Label(value, systemImage: "memorychip")
+                .accessibilityLabel(ui[.memory]).accessibilityValue(value)
+        }
     }
 }
 
@@ -568,10 +580,7 @@ private struct WindowContent: View {
                 Text(ui.format(.seconds, elapsed)).help(
                     ui.format(.outputCount, ui.count(.tokens, m.outputTokens)))
             }
-            TimelineView(.periodic(from: .now, by: 1)) { _ in
-                Label(MemoryUsage.current, systemImage: "memorychip")
-                    .help(ui[.memory])
-            }
+            MemoryReadout(ui: ui)
             Text((state.metrics?.speed.map { String(format: "%.1f", $0) } ?? "—") + " tok/s")
                 .help(ui[.speed])
         }

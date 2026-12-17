@@ -193,9 +193,7 @@ private struct QuickContent: View {
                     Spacer()
                 }
                 HStack(spacing: 10) {
-                    TimelineView(.periodic(from: .now, by: 1)) { _ in
-                        Label(MemoryUsage.current, systemImage: "memorychip").help(ui[.memory])
-                    }
+                    MemoryReadout(ui: ui)
                     if let speed = state.metrics?.speed {
                         Text(String(format: "%.1f tok/s", speed))
                     }
