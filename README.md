@@ -1,125 +1,89 @@
-<img align="right" src="docs/icon.png" width="96" alt="Clip Babel">
+<img align="right" src="docs/icon.png" width="88" alt="Clip Babel">
 
 # Clip Babel
 
-[Download for Mac](https://github.com/hoppiece/ClipBabel/releases/latest/download/ClipBabel-macOS-arm64.zip) · [GitHub Releases](https://github.com/hoppiece/ClipBabel/releases/latest) · [日本語](README.ja.md)
+**Private, offline Japanese ⇄ English translation from your macOS menu bar.**
 
-Translate Japanese and English on your Mac. Copy text and click **あ / A** in the menu bar, or type directly in the Clip Babel window. Your text and translations stay on the device.
+[Download for Mac](https://github.com/hoppiece/ClipBabel/releases/latest/download/ClipBabel-macOS-arm64.zip) · [Releases](https://github.com/hoppiece/ClipBabel/releases/latest) · [日本語](README.ja.md)
 
-![Copying two passages from a Kyoto itinerary and reading their English translations in the menu bar](docs/clipboard-en.gif)
+Copy text anywhere and click **あ / A** in the menu bar—or type directly in the window. Clip Babel runs [PLaMo 3 Translate](https://huggingface.co/pfnet/plamo-3-translate-2b-GGUF) locally on Apple silicon, and the main app runs sandboxed with no network access.
 
-## System requirements
+![Copying passages and reading their English translations in the menu bar](docs/clipboard-en.gif)
 
-- A Mac with Apple silicon running macOS 15 or later.
-- An internet connection to download the app and models. Translation works offline.
+## Highlights
 
-| PLaMo 3 Translate | Recommended memory | Download size | Total model storage |
-| --- | --- | --- | --- |
-| [2B](https://huggingface.co/pfnet/plamo-3-translate-2b-GGUF) (default) | 8 GB or more | 1.81 GB | 1.81 GB |
-| [8B](https://huggingface.co/pfnet/plamo-3-translate-8b-GGUF) (experimental add-on) | 16 GB or more | 5.28 GB | 7.09 GB |
-
-Both models use Q4_K_M quantization. Installing 8B keeps 2B on disk. Clip Babel loads only the selected model for translation. Memory recommendations are estimates and depend on the length of your text and other open apps.
+- **Menu bar & window**: View translations right in the menu bar (`Return` copies and closes), or edit and translate directly in a resizable window (`⌘Return` to translate, optional **Always on Top**).
+- **Your choice of trigger**: Translate when opening the menu bar (default), automatically in the background whenever you copy (**Translate on Copy**), or manually on demand.
+- **Auto JA ⇄ EN & long text**: Detects Japanese/English direction automatically (or lock the target language) and splits long passages up to 50,000 characters.
+- **Strictly local & private**: The main app has no network permission and saves no translation history. Confidential or temporary clipboard items (such as passwords) are automatically skipped.
+- **Memory-friendly**: Unloads the model after 60 seconds of inactivity or when macOS reports memory pressure, with live memory and speed readouts.
+- **2B & 8B models**: Starts with fast **PLaMo 3 Translate 2B** (~1.8 GB), with an optional **8B (Experimental)** add-on (~5.3 GB) in Settings.
 
 ## Install
 
-### Install from the ZIP
+**Requirements:** Apple silicon Mac, macOS 15 or later. Internet is only required to download the app and model weights.
 
-1. Download [ClipBabel-macOS-arm64.zip](https://github.com/hoppiece/ClipBabel/releases/latest/download/ClipBabel-macOS-arm64.zip) and its [SHA-256 checksum](https://github.com/hoppiece/ClipBabel/releases/latest/download/ClipBabel-macOS-arm64.zip.sha256) to the same folder. You can use this build without Xcode.
-2. Verify the ZIP in Terminal. Adjust the folder if you saved the files elsewhere. Continue only if the result is `OK`.
+1. Download [ClipBabel-macOS-arm64.zip](https://github.com/hoppiece/ClipBabel/releases/latest/download/ClipBabel-macOS-arm64.zip), unzip it, and move **Clip Babel.app** to **Applications**.
+2. Open the app. Release builds are ad hoc signed (not notarized by Apple). If macOS blocks launch, allow it via **System Settings → Privacy & Security → Open Anyway** ([Apple Support](https://support.apple.com/en-us/102445)).
+3. On first launch, review and accept the [PLaMo Community License](https://plamo.preferredai.jp/info/plamo-community-license-en) to download the 2B model (1.81 GB) from Hugging Face.
 
-   ```sh
-   cd ~/Downloads
-   shasum -a 256 -c ClipBabel-macOS-arm64.zip.sha256
-   ```
+<details>
+<summary>Verify download (SHA-256 & GitHub attestation)</summary>
 
-3. For v1.0.1 and later, you can also check the ZIP’s build provenance with [GitHub CLI](https://cli.github.com/manual/gh_attestation_verify). This verifies that Clip Babel’s GitHub Actions workflow produced the ZIP for the specified tag. If you haven’t signed in to GitHub CLI, run `gh auth login` first. Replace `v1.0.3` with the tag of your download.
+Download the [SHA-256 checksum](https://github.com/hoppiece/ClipBabel/releases/latest/download/ClipBabel-macOS-arm64.zip.sha256) to the same folder and verify:
 
-   ```sh
-   gh attestation verify ClipBabel-macOS-arm64.zip --repo hoppiece/ClipBabel \
-     --signer-workflow hoppiece/ClipBabel/.github/workflows/ci.yml \
-     --source-ref refs/tags/v1.0.3
-   ```
+```sh
+cd ~/Downloads
+shasum -a 256 -c ClipBabel-macOS-arm64.zip.sha256
+```
 
-4. Double-click the ZIP, move **Clip Babel.app** to Applications and open it.
+You can also verify build provenance with [GitHub CLI](https://cli.github.com/manual/gh_attestation_verify) (run `gh auth login` first, and replace `v1.0.3` with the release tag you downloaded):
 
-The download is ad hoc signed and has not been notarized by Apple. If macOS cannot verify the developer, follow [Apple’s instructions](https://support.apple.com/en-us/102445) to select **System Settings → Privacy & Security → Open Anyway** only if you trust the source.
+```sh
+gh attestation verify ClipBabel-macOS-arm64.zip --repo hoppiece/ClipBabel \
+  --signer-workflow hoppiece/ClipBabel/.github/workflows/ci.yml \
+  --source-ref refs/tags/v1.0.3
+```
 
-### Build from source
+</details>
 
-You’ll need Xcode Command Line Tools with the macOS 15.4 SDK or later and about 1 GB of working space for build files in addition to the models.
+<details>
+<summary>Build from source / Update</summary>
 
-1. If you don't have the Command Line Tools, run `xcode-select --install` in Terminal and wait for the installer to finish.
-2. In Terminal, go to a folder where you want to keep the source code and run the following commands.
+Requires Xcode Command Line Tools with the macOS 15.4 SDK or later (`xcode-select --install`) and ~1 GB of build space. The first build fetches `llama.cpp` and installs into `~/Applications`:
 
-   ```sh
-   git clone https://github.com/hoppiece/ClipBabel.git
-   cd ClipBabel
-   make install
-   open "$HOME/Applications/Clip Babel.app"
-   ```
+```sh
+git clone https://github.com/hoppiece/ClipBabel.git
+cd ClipBabel
+make install
+open "$HOME/Applications/Clip Babel.app"
+```
 
-   The first build downloads the llama.cpp runtime from GitHub. It builds and signs the app locally and installs it in your user account’s Applications folder.
+**Updating:** Quit Clip Babel first; models and settings carry over. Replace **Clip Babel.app** with the latest ZIP, or run `git pull --ff-only && make install` from your clone.
 
-### First launch
+</details>
 
-1. Choose **Translate on Copy** if you want every new text selection you copy to be translated in the background. This option is off by default.
-2. Open the [PLaMo Community License](https://plamo.preferredai.jp/info/plamo-community-license-en) in your browser. If you agree, select the agreement checkbox and click **Download**. Clip Babel downloads the 2B model from PFN on Hugging Face and verifies it.
+## Usage
 
-After losing your connection or quitting the app, retry the download. It resumes where you left off if the server supports it. Clicking **Cancel** during download discards the partial file.
-
-## Type in the window
-
-Type in **Source** or paste with ⌘V. Press Return to insert a new line. Click **Translate** or press **⌘Return** when you’re ready. As you edit, the previous translation stays dimmed until the new translation starts to appear.
-
-Once you edit the source, copying other text leaves your draft intact. Use **Open in Window** in the menu bar panel to view a copied passage, then **Back to Draft** to resume editing. Clip Babel keeps one draft in memory until you edit another passage or quit.
+- **Menu bar**: Copy plain text, click **あ / A**, and press `Return` (or click **Copy Translation**) to copy the result and close. Click **Open in Window** for longer text. Right-click the menu bar icon to quit.
+- **Window**: Type or paste in **Source**, press `⌘Return` to translate, and `Esc` to stop. Editing creates an in-memory draft that stays intact when you copy other text—use **Back to Draft** to return to it.
+- **Settings (`⌘,`)**: Toggle **Translate on Copy** / **Translate When Opening the Menu**, switch **App Language** (System / 日本語 / English), enable **Always on Top**, adjust **Character Limit** (default 30,000; up to 50,000, max 2 MiB), or add the **8B** model. Clip Babel registers no global keyboard shortcuts.
 
 ![The translation window with a Japanese draft above its English translation](docs/window-en.png)
 
-## Translate from the menu bar
+## Models
 
-1. Select text and copy it as usual. Try copying **明日の朝、駅で会いましょう。**
-2. Click **あ / A** in the menu bar. The ring spins while the translation is in progress. **Auto** translates Japanese into English and English into Japanese. Choose **Japanese** or **English** to set the output language yourself.
-3. Click **Copy Translation** or press **Return** in the panel, then paste wherever you need it. Reading the translation alone leaves the clipboard unchanged.
+| PLaMo 3 Translate (`Q4_K_M`) | Recommended RAM | Download |
+| --- | --- | --- |
+| [2B](https://huggingface.co/pfnet/plamo-3-translate-2b-GGUF) (default) | 8 GB+ | 1.81 GB |
+| [8B](https://huggingface.co/pfnet/plamo-3-translate-8b-GGUF) (experimental add-on) | 16 GB+ | 5.28 GB |
 
-For a longer passage, choose **Open in Window**. The panel and the window show the same result. Turn on **Always on Top** in Settings to keep the window beside your document. Closing the window leaves Clip Babel running. To quit, right-click the menu bar icon and choose **Quit Clip Babel**.
+Add **8B (Experimental)** under **Settings → PLaMo 3 Translate** and switch between 2B and 8B anytime. Adding 8B keeps 2B on disk (7.09 GB total); only the active model is loaded into memory.
 
-### Choose when to translate
+## Privacy & License
 
-Click the gear in the panel or window to open **Settings**.
+Translation runs entirely on your Mac. The main app is sandboxed without network permissions and keeps no translation history on disk. Model files are fetched and SHA-256 verified by a separate XPC helper that never receives clipboard or source text.
 
-| To translate… | Settings |
-| --- | --- |
-| When you click the menu bar icon | Leave **Translate When Opening the Menu** on and **Translate on Copy** off. This is the default. |
-| Whenever you copy text | Enable **Translate on Copy**. A new copy replaces the previous translation, even while it is running. Copying a result from Clip Babel does not start another translation. |
-| Only on request | Turn off both options. Click **Translate Clipboard** or use the reload button to read the current clipboard. |
-
-Use **App Language** to switch the interface between English and Japanese. This is independent of the translation direction. Clip Babel registers no global keyboard shortcuts.
-
-## Add and switch to 8B
-
-1. After setting up 2B, open **Settings**. Under **PLaMo 3 Translate**, click **Add…** next to **8B (Experimental)**.
-2. Review the model license. If you agree, select the checkbox and click **Download**. You can keep translating with 2B during the download.
-3. After verification, choose **8B (Experimental)** under **Translation Model**. Use the same menu to return to 2B. Clip Babel remembers your choice when you reopen the app.
-
-If 8B fails verification, you can keep using 2B and retry the 8B download in Settings.
-
-## If text doesn't appear
-
-- Copy plain text. Images, files, and items marked confidential or temporary are skipped. If you copied text before enabling **Translate on Copy**, use the reload button.
-- The default **Character Limit** is 30,000. Change it in Settings up to 50,000 or copy a shorter passage. Clipboard text over 2 MiB is skipped regardless of the character limit.
-- Clip Babel unloads the model after 60 seconds of inactivity or when macOS reports memory pressure. The next translation may take a moment while the model reloads. Press **Esc** to stop a translation in progress.
-
-## Update
-
-Quit Clip Babel before updating. Your models and settings carry over.
-
-- **ZIP** — Download the [latest ZIP](https://github.com/hoppiece/ClipBabel/releases/latest/download/ClipBabel-macOS-arm64.zip) and [checksum](https://github.com/hoppiece/ClipBabel/releases/latest/download/ClipBabel-macOS-arm64.zip.sha256), verify the archive, then replace the previous app with the extracted copy.
-- **Source** — Run `git pull --ff-only && make install` in the `ClipBabel` source folder.
-
-## Privacy and licenses
-
-Translation runs locally. Clip Babel keeps the draft and current result in memory and saves no translation history. A separate download helper retrieves the model and receives no input text or translations.
-
-Clip Babel is licensed under [Apache 2.0](LICENSE). The model and llama.cpp have [separate terms](THIRD_PARTY_NOTICES.md). See [Contributing](CONTRIBUTING.md) for build and test instructions.
+Clip Babel is licensed under [Apache 2.0](LICENSE). The models and `llama.cpp` have [separate terms](THIRD_PARTY_NOTICES.md). See [CONTRIBUTING.md](CONTRIBUTING.md) for development and testing.
 
 Built with PLaMo
