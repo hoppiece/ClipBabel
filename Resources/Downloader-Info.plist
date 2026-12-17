@@ -5,8 +5,8 @@
     <key>CFBundleIdentifier</key><string>org.clipbabel.ClipBabel.ModelDownload</string>
     <key>CFBundleName</key><string>ModelDownload</string>
     <key>CFBundlePackageType</key><string>XPC!</string>
-    <key>CFBundleVersion</key><string>3</string>
-    <key>CFBundleShortVersionString</key><string>1.0.1</string>
+    <key>CFBundleVersion</key><string>4</string>
+    <key>CFBundleShortVersionString</key><string>1.0.2</string>
     <key>LSMinimumSystemVersion</key><string>15.0</string>
     <key>XPCService</key><dict>
         <key>ServiceType</key><string>Application</string>

@@ -32,12 +32,12 @@ Clip Babel は、Mac 上で日本語と英語を翻訳するアプリです。�
    shasum -a 256 -c ClipBabel-macOS-arm64.zip.sha256
    ```
 
-3. v1.0.1 以降は [GitHub CLI](https://cli.github.com/manual/gh_attestation_verify) で、指定したタグの ZIP が Clip Babel の GitHub Actions ワークフローで作成されたことも確認できます。GitHub CLI にログインしていない場合は、先に `gh auth login` を実行してください。`v1.0.1` をダウンロードしたリリースのタグに置き換えてください。
+3. v1.0.1 以降は [GitHub CLI](https://cli.github.com/manual/gh_attestation_verify) で、指定したタグの ZIP が Clip Babel の GitHub Actions ワークフローで作成されたことも確認できます。GitHub CLI にログインしていない場合は、先に `gh auth login` を実行してください。`v1.0.2` をダウンロードしたリリースのタグに置き換えてください。
 
    ```sh
    gh attestation verify ClipBabel-macOS-arm64.zip --repo hoppiece/ClipBabel \
      --signer-workflow hoppiece/ClipBabel/.github/workflows/ci.yml \
-     --source-ref refs/tags/v1.0.1
+     --source-ref refs/tags/v1.0.2
    ```
 
 4. ZIP をダブルクリックして展開し、**Clip Babel.app** を「アプリケーション」に移して開きます。
@@ -107,7 +107,7 @@ macOS 15.4 以降の SDK を含む Xcode Command Line Tools と、モデルと�
 
 - 画像やファイル、機密・一時データとして指定された項目は対象外です。文章を選択してコピーしてください。「コピー時に翻訳」をオンにする前のコピー内容は、再読み込みボタンで翻訳できます。
 - 「文字数の上限」は初期設定で 30,000 字です。設定で最大 50,000 字まで増やすか、文章を分けてコピーしてください。文字数にかかわらず、2 MiB を超えるテキストは読み込みません。
-- 最初の翻訳はモデルの読み込みに時間がかかることがあります。翻訳中に **Esc** を押すと中止できます。
+- 60 秒間翻訳しないときや Mac のメモリが不足したときは、モデルをメモリから解放します。次の翻訳では、モデルの再読み込みに少し時間がかかることがあります。翻訳中に **Esc** を押すと中止できます。
 
 ## アップデート
 
