@@ -82,7 +82,7 @@ enum InputGate {
 
 enum ClipboardInput: Sendable {
     case text(String)
-    case tooLarge, unsupported, concealed, changed, denied
+    case tooLarge, unsupported, concealed, changed, denied, unavailable
 
     // Check the advertised types before requesting any payload. Pattern detection
     // cannot identify arbitrary plain text or the confidential/temporary markers.
@@ -109,12 +109,9 @@ enum ClipboardInput: Sendable {
         guard board.changeCount == revision else { return .changed }
         if let rejection { return rejection }
         guard let bytes = board.data(forType: .string) else {
-            if #available(macOS 15.4, *),
-                board.accessBehavior == .alwaysDeny || board.accessBehavior == .ask
-            {
-                return .denied
-            }
-            return .unsupported
+            // A failed read in Ask mode doesn't establish that access was denied.
+            if #available(macOS 15.4, *), board.accessBehavior == .alwaysDeny { return .denied }
+            return .unavailable
         }
         guard bytes.count <= InputGate.maxBytes else { return .tooLarge }
         guard let value = String(data: bytes, encoding: .utf8) else { return .unsupported }
@@ -126,7 +123,7 @@ enum ClipboardInput: Sendable {
 
 // The window follows the clipboard until the first edit. The panel can then
 // continue to translate new copies without overwriting the in-memory draft.
-@MainActor final class TranslationHub: ObservableObject {
+@MainActor final class TranslationHub: NSObject, ObservableObject, NSMenuItemValidation {
     enum Trigger { case watch, open, refresh }
     let prefs: Preferences
     let board: NSPasteboard
@@ -134,6 +131,7 @@ enum ClipboardInput: Sendable {
     let draft: Workspace
     @Published private(set) var showingDraft = false
     var windowState: Workspace { showingDraft ? draft : clip }
+    weak var input: NSTextView?
     var activity: ((Bool) -> Void)?
     private let worker = Worker()
     @Published private(set) var reading = false
@@ -151,6 +149,7 @@ enum ClipboardInput: Sendable {
         self.board = board
         clip = Workspace(prefs: prefs, worker: worker, modelURL: modelURL)
         draft = Workspace(prefs: prefs, worker: worker, modelURL: modelURL)
+        super.init()
         for state in [clip, draft] {
             state.activity = { [weak self] _ in
                 guard let self else { return }
@@ -162,8 +161,31 @@ enum ClipboardInput: Sendable {
         watch(prefs.onCopy)
     }
 
+    // A floating window can receive a click even when keyboard focus is elsewhere.
+    var canSubmit: Bool { input?.hasMarkedText() != true && windowState.canSubmit }
+    var canSubmitCommand: Bool { input?.window?.isKeyWindow == true && canSubmit }
+
+    func submit() {
+        guard canSubmit else { return }
+        windowState.translate()
+    }
+
+    func validateMenuItem(_ menuItem: NSMenuItem) -> Bool { canSubmitCommand }
+
+    @objc private func submitFromMenu(_ sender: NSMenuItem) {
+        guard canSubmitCommand else { return }
+        submit()
+    }
+
+    func addTranslateItem(to menu: NSMenu) {
+        let item = menu.addItem(
+            withTitle: prefs.ui[.translate], action: #selector(submitFromMenu(_:)), keyEquivalent: "\r")
+        item.keyEquivalentModifierMask = .command
+        item.target = self
+    }
+
     func edit(_ text: String) {
-        let previous = windowState.displayedOutput
+        let previous = windowState.completedOutput
         if !showingDraft {
             draft.clear()
             draft.target = clip.target
@@ -283,6 +305,9 @@ enum ClipboardInput: Sendable {
             case .concealed: self.message = .concealed
             case .denied:
                 self.message = .clipboardDenied
+                self.revision = nil
+            case .unavailable:
+                self.message = .clipboardUnavailable
                 self.revision = nil
             case .changed: self.message = .changed
             }

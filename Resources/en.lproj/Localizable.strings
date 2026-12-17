@@ -88,6 +88,7 @@
 /* Notices */
 "changed" = "The clipboard changed. Reload it to try again.";
 "clipboardDenied" = "Allow Clip Babel to read the clipboard in System Settings, or paste with ⌘V in the translation window and click Translate.";
+"clipboardUnavailable" = "Couldn’t read the clipboard. Please try again.";
 "unsupported" = "No text on the clipboard.";
 "concealed" = "This clipboard item is marked as confidential or temporary.";
 "tooLong" = "Text exceeds %@. Split it into sections or raise the limit.";
