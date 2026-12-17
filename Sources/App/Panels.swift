@@ -68,7 +68,7 @@ private struct ModelOptions: View {
                 default:
                     HStack {
                         Text(ui[.experimental])
-                        Text("5.28 GB").foregroundStyle(.secondary)
+                        Text(ui.modelSize(extra.files.model)).foregroundStyle(.secondary)
                         Spacer()
                         Button(ui[.addModel]) { confirming = true }
                     }
@@ -94,7 +94,8 @@ struct ModelConfirmation: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text("PLaMo 3 Translate " + ui[.experimental]).font(.title2.bold())
-            Text(ui[.modelNote]).fixedSize(horizontal: false, vertical: true)
+            Text(ui.format(.modelNote, ui.modelSize(model.files.model)))
+                .fixedSize(horizontal: false, vertical: true)
             Link(ui[.licenseTitle] + " ↗", destination: ui.modelLicenseURL)
             Toggle(ui[.acceptLicense], isOn: $model.agreed).toggleStyle(.checkbox)
             HStack {

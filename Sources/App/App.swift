@@ -149,9 +149,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        library.experimental.cancel()
+        library.experimental.suspend()
         guard let hub else {
-            library.standard.cancel()
+            library.standard.suspend()
             return .terminateNow
         }
         // Metal must release the loaded weights before the C++ runtime tears down its devices.
