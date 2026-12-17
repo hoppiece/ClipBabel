@@ -32,7 +32,7 @@ Both models use Q4_K_M quantization. Installing 8B keeps 2B on disk. Clip Babel 
    shasum -a 256 -c ClipBabel-macOS-arm64.zip.sha256
    ```
 
-3. For v1.0.1 and later, you can also check the ZIP’s build provenance with [GitHub CLI](https://cli.github.com/manual/gh_attestation_verify). This verifies that Clip Babel’s GitHub Actions workflow produced the ZIP for the specified tag. Replace `v1.0.1` with the tag of your download.
+3. For v1.0.1 and later, you can also check the ZIP’s build provenance with [GitHub CLI](https://cli.github.com/manual/gh_attestation_verify). This verifies that Clip Babel’s GitHub Actions workflow produced the ZIP for the specified tag. If you haven’t signed in to GitHub CLI, run `gh auth login` first. Replace `v1.0.1` with the tag of your download.
 
    ```sh
    gh attestation verify ClipBabel-macOS-arm64.zip --repo hoppiece/ClipBabel \

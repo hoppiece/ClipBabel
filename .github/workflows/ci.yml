@@ -71,8 +71,8 @@ jobs:
           cat > notes.md <<EOF
           **Apple silicon · macOS 15+**
 
-          You can verify the ZIP’s origin with [GitHub CLI](https://cli.github.com/manual/gh_attestation_verify) before unzipping.
-          ZIP を展開する前に GitHub CLI で配布元を確認できます。
+          To verify the ZIP’s origin before unzipping, [sign in to GitHub CLI](https://cli.github.com/manual/gh_auth_login) and run the command below.
+          ZIP を展開する前に GitHub CLI にログインして次のコマンドを実行すると、配布元を確認できます。
 
           ~~~sh
           gh attestation verify ClipBabel-macOS-arm64.zip --repo hoppiece/ClipBabel \\
