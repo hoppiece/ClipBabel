@@ -60,12 +60,27 @@ extension TranslationTests {
             case .concealed = read("test", marker: "org.nspasteboard.TransientType"),
             case .unsupported = read("  \n")
         else { throw TranslationError.inference }
+        // Advertise a string without supplying data. The next open may retry the same revision.
+        board.declareTypes([.string], owner: nil)
+        hub.read(.open)
+        for _ in 0..<100 where hub.reading { try await Task.sleep(for: .milliseconds(10)) }
+        precondition(hub.message == .clipboardUnavailable)
+        hub.read(.open)
+        precondition(hub.reading)
+        hub.clear()
         precondition(MemoryUsage.current != "—")
         hub.edit(String(repeating: "A", count: 1001))
         prefs.limit = 1000
         precondition(hub.draft.error == .tooLong)
+        hub.draft.target = .japanese
+        precondition(hub.draft.error == .tooLong && !hub.draft.busy)
         prefs.limit = 5000
         precondition(!hub.draft.busy && hub.draft.error == nil)
+        hub.edit(" ")
+        hub.draft.translate()
+        precondition(hub.draft.error == .empty)
+        hub.draft.target = .automatic
+        precondition(hub.draft.error == nil && !hub.draft.busy)
         hub.draft.edit("Draft", previous: "Earlier result")
         hub.draft.target = .english
         hub.switchModel(to: hub.draft.modelURL.appendingPathExtension("new"))

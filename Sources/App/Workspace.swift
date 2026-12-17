@@ -8,10 +8,16 @@ final class Workspace: ObservableObject {
     // A draft may display an older result, but it must never be offered as the current output.
     @Published private(set) var previousOutput = ""
     var displayedOutput: String { output.isEmpty ? previousOutput : output }
+    var completedOutput: String { busy ? previousOutput : displayedOutput }
 
     @Published var target: Target = .automatic {
         didSet {
-            if target != oldValue && (busy || !output.isEmpty) { translate() }
+            guard target != oldValue else { return }
+            if busy || !output.isEmpty {
+                translate()
+            } else if error != nil && !overLimit {
+                resetResult()
+            }
         }
     }
     @Published private(set) var busy = false { didSet { if oldValue != busy { activity?(busy) } } }
@@ -35,8 +41,19 @@ final class Workspace: ObservableObject {
     private var notification: Task<Void, Never>?
     private var generation = UUID()
 
+    // The worker reports source and segment counts before it decodes any output.
+    var preparing: Bool { busy && output.isEmpty }
+    @Published private var delayedRequest: UUID?
+    var showPreparationNote: Bool { preparing && delayedRequest == generation }
+
+    private func checkPreparationDelay(for id: UUID) async {
+        try? await Task.sleep(for: .seconds(2))
+        if generation == id && preparing { delayedRequest = id }
+    }
+
     var hasText: Bool { !source.isEmpty }
     var canTranslate: Bool { source.contains { !$0.isWhitespace } }
+    var canSubmit: Bool { !busy && output.isEmpty && error == nil && canTranslate }
 
     func switchModel(to url: URL) {
         let redo = busy || !output.isEmpty || (error != nil && !overLimit)
@@ -86,7 +103,7 @@ final class Workspace: ObservableObject {
     }
 
     func translate(forceSegments: Bool = false) {
-        resetResult(previous: previousOutput)
+        resetResult(previous: completedOutput)
         guard canTranslate else {
             error = .empty
             return
@@ -97,6 +114,7 @@ final class Workspace: ObservableObject {
         let id = generation
         let start = ProcessInfo.processInfo.systemUptime
         job = Task { [source, target, worker, modelURL] in
+            async let _ = checkPreparationDelay(for: id)
             do {
                 let result = try await worker.run(
                     source, target, modelURL: modelURL, forceSegments: forceSegments
@@ -109,7 +127,6 @@ final class Workspace: ObservableObject {
                             return
                         }
                         self.metrics = part
-                        if !part.text.isEmpty && !self.previousOutput.isEmpty { self.previousOutput = "" }
                         self.output = part.text
                     }
                 }
@@ -218,6 +235,7 @@ struct TextPane: NSViewRepresentable {
         var onTooLong: () -> Void = {}
 
         weak var input: NSTextView?
+        private var composing = false
 
         func observeEdits(in view: NSTextView) {
             input = view
@@ -226,6 +244,22 @@ struct TextPane: NSViewRepresentable {
                 NotificationCenter.default.addObserver(
                     self, selector: #selector(historyChanged(_:)), name: name, object: nil)
             }
+            for name in [NSWindow.didBecomeKeyNotification, NSWindow.didResignKeyNotification] {
+                NotificationCenter.default.addObserver(
+                    self, selector: #selector(keyWindowChanged(_:)), name: name, object: nil)
+            }
+        }
+
+        // Focus and IME composition affect the Translate command without changing the draft.
+        @objc private func keyWindowChanged(_ note: Notification) {
+            guard let window = note.object as? NSWindow, window === input?.window else { return }
+            editor?.objectWillChange.send()
+        }
+
+        func textViewDidChangeSelection(_ notification: Notification) {
+            guard let input, composing != input.hasMarkedText() else { return }
+            composing = input.hasMarkedText()
+            editor?.objectWillChange.send()
         }
 
         @objc private func historyChanged(_ note: Notification) {
@@ -319,6 +353,7 @@ struct TextPane: NSViewRepresentable {
         view.autoresizingMask = [.width]
         view.maxSize = NSSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude)
         if let editor {
+            editor.input = view
             context.coordinator.observeEdits(in: view)
             view.board = editor.board
             view.delegate = context.coordinator
@@ -455,18 +490,18 @@ private struct WindowContent: View {
     }
 
     private var translated: some View {
-        let preview = !state.previousOutput.isEmpty
+        let preview = state.output.isEmpty && !state.previousOutput.isEmpty
         let label = ui[preview ? .previousTranslation : .translation]
         return VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 10) {
                 Text(label).font(.headline)
-                if state.busy, let m = state.metrics, m.total > 1 {
+                if state.busy, !state.preparing, let m = state.metrics, m.total > 1 {
                     ProgressView(value: Double(m.part - 1), total: Double(m.total)).frame(width: 84)
                     Text("\(m.part) / \(m.total)").font(.caption).monospacedDigit().foregroundStyle(
                         .secondary)
                 } else if state.busy {
                     ProgressView().controlSize(.small)
-                    Text(state.metrics == nil ? ui[.preparing] : ui[.translating]).font(.caption)
+                    Text(ui[state.preparing ? .preparing : .translating]).font(.caption)
                         .foregroundStyle(.secondary)
                 } else if let m = state.metrics, m.total > 1 && state.error == nil {
                     Text(ui.count(.segments, m.total)).font(.caption).foregroundStyle(.secondary)
@@ -475,8 +510,11 @@ private struct WindowContent: View {
                 if state.busy {
                     Button(ui[.stop]) { state.resetResult() }.keyboardShortcut(.cancelAction)
                 } else if state.output.isEmpty && state.error == nil {
-                    Button(ui[.translate]) { state.translate() }
-                        .buttonStyle(.borderedProminent).disabled(!state.canTranslate)
+                    Button(ui[.translate], action: hub.submit)
+                        .keyboardShortcut(
+                            hub.canSubmitCommand ? KeyboardShortcut(.return, modifiers: .command) : nil
+                        )
+                        .buttonStyle(.borderedProminent).disabled(!hub.canSubmit)
                 } else {
                     Button {
                         state.copyResult(to: hub.board)
@@ -494,6 +532,9 @@ private struct WindowContent: View {
                     Text(ui[.fewerLines]).foregroundStyle(.secondary)
                     Button(ui[.byParagraph]) { state.translate(forceSegments: true) }
                 }.font(.callout)
+            }
+            if state.showPreparationNote {
+                Text(ui[.preparationNote]).font(.callout).foregroundStyle(.secondary)
             }
             ZStack(alignment: .topLeading) {
                 TextPane(content: state.displayedOutput, label: label, ui: ui, isPreview: preview)

@@ -69,7 +69,7 @@ After losing your connection or quitting the app, retry the download. It resumes
 
 ## Type in the window
 
-Type in **Source** or paste with ⌘V. Press Return to insert a new line. Click **Translate** when you’re ready. As you edit, the previous translation stays dimmed until the new translation starts to appear.
+Type in **Source** or paste with ⌘V. Press Return to insert a new line. Click **Translate** or press **⌘Return** when you’re ready. As you edit, the previous translation stays dimmed until the new translation starts to appear.
 
 Once you edit the source, copying other text leaves your draft intact. Use **Open in Window** in the menu bar panel to view a copied passage, then **Back to Draft** to resume editing. Clip Babel keeps one draft in memory until you edit another passage or quit.
 

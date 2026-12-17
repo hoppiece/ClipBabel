@@ -181,7 +181,9 @@ private struct QuickContent: View {
                 Text(ui[.translation]).font(.headline)
                 if state.busy {
                     ProgressView().controlSize(.small)
-                    if let metrics = state.metrics, metrics.total > 1 {
+                    if state.preparing {
+                        Text(ui[.preparing]).font(.caption).foregroundStyle(.secondary)
+                    } else if let metrics = state.metrics, metrics.total > 1 {
                         Text("\(metrics.part) / \(metrics.total)").monospacedDigit().font(.caption)
                     }
                     Spacer()
@@ -203,6 +205,8 @@ private struct QuickContent: View {
                 Text(ui.notice(error, limit: prefs.limit)).foregroundStyle(.secondary)
                 Button(ui[.retry]) { state.translate() }
                 Spacer()
+            } else if state.showPreparationNote {
+                Text(ui[.preparationNote]).font(.callout).foregroundStyle(.secondary)
             } else if !state.busy && state.output.isEmpty {
                 Button(ui[.again]) { state.translate() }
                 Spacer()
