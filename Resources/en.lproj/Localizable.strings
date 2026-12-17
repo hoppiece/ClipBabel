@@ -41,7 +41,7 @@
 "copyTranslation" = "Copy Translation";
 "copied" = "Copied";
 "preparing" = "Preparing…";
-"preparationNote" = "The first translation after an update may take a little longer.";
+"preparationNote" = "Preparing the model can take longer the first time.";
 "translating" = "Translating…";
 "retry" = "Try Again";
 "again" = "Translate Again";
