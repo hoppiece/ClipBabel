@@ -5,9 +5,15 @@ cd "$(dirname "$0")/.."
 : "${RUNNER_TEMP:?}" "${APPLE_CERTIFICATE_P12:?}" "${APPLE_CERTIFICATE_PASSWORD:?}" "${APPLE_TEAM_ID:?}"
 [[ "$APPLE_TEAM_ID" =~ ^[A-Z0-9]{10}$ ]]
 umask 077
+original=()
+while IFS= read -r path; do
+    original+=("$path")
+done < <(security list-keychains -d user | sed -E 's/^[[:space:]]*"(.+)"$/\1/')
+[[ ${#original[@]} -gt 0 ]]
 tmp=$(mktemp -d "$RUNNER_TEMP/sign.XXXXXXXX")
 keychain="$tmp/release.keychain-db"
 cleanup() {
+    security list-keychains -d user -s "${original[@]}"
     security delete-keychain "$keychain" >/dev/null 2>&1 || true
     rm -rf "$tmp"
 }
@@ -16,6 +22,8 @@ trap cleanup EXIT
 password=$(openssl rand -hex 32)
 security create-keychain -p "$password" "$keychain"
 security unlock-keychain -p "$password" "$keychain"
+# codesign also searches the user keychain list for intermediate certificates.
+security list-keychains -d user -s "$keychain" "${original[@]}"
 # The PKCS#12 includes the Developer ID intermediate.
 printf '%s' "$APPLE_CERTIFICATE_P12" | base64 -D > "$tmp/signing.p12"
 security import "$tmp/signing.p12" -k "$keychain" -P "$APPLE_CERTIFICATE_PASSWORD" -T /usr/bin/codesign
