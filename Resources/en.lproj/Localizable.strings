@@ -33,6 +33,7 @@
 "english" = "English";
 "autoHint" = "Translate Japanese to English and English to Japanese";
 "source" = "Source";
+"previousTranslation" = "Previous Translation";
 "translation" = "Translation";
 "stop" = "Stop";
 "clear" = "Clear Translation";
@@ -56,7 +57,7 @@
 "segments" = "%@ segments";
 "seconds" = "%.1f s";
 "outputCount" = "Total time and output size (%@)";
-"memory" = "Resident memory (RSS)";
+"memory" = "App memory footprint";
 "speed" = "Generated tokens per second";
 
 /* Clipboard panel */
@@ -75,7 +76,7 @@
 "quit" = "Quit Clip Babel";
 "hide" = "Hide Clip Babel";
 "help" = "Clip Babel Help";
-"helpIntro" = "Type in the translation window or copy text and click the menu bar icon.\n\nTurn on Translate on Copy to translate new copies in the menu bar while keeping your draft in the window.";
+"helpIntro" = "Type in the translation window and click Translate, or copy text and click the menu bar icon.\n\nTurn on Translate on Copy to translate new copies in the menu bar while keeping your draft in the window.";
 "edit" = "Edit";
 "selectAll" = "Select All";
 "window" = "Window";
@@ -85,6 +86,7 @@
 
 /* Notices */
 "changed" = "The clipboard changed. Reload it to try again.";
+"clipboardDenied" = "Allow Clip Babel to read the clipboard in System Settings, or paste with ⌘V in the translation window and click Translate.";
 "unsupported" = "No text on the clipboard.";
 "concealed" = "This clipboard item is marked as confidential or temporary.";
 "tooLong" = "Text exceeds %@. Split it into sections or raise the limit.";

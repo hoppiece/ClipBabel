@@ -18,7 +18,7 @@ enum UIKey: String, CaseIterable {
     case clipboard, onOpen, onCopy, copyNote, clipboardNote, enableWatching, characterLimit
     case target, automatic, japanese, english, autoHint, source
     case models, activeModel, experimental, addModel, modelNote
-    case translation, stop, typeHere, translate, draft, undo, redo, cut, paste
+    case translation, previousTranslation, stop, typeHere, translate, draft, undo, redo, cut, paste
     case clear, copy, copyTranslation, copied, preparing, translating
     case retry, again, fewerLines, byParagraph
     case local, characters, oneCharacter
@@ -28,7 +28,7 @@ enum UIKey: String, CaseIterable {
     case hide, help, helpIntro
     case edit, selectAll, window
     case close, minimize, licenseTitle, waiting
-    case changed, unsupported, concealed, tooLong, tooLongMax, empty
+    case changed, clipboardDenied, unsupported, concealed, tooLong, tooLongMax, empty
     case size, load, context, inference, truncated, noText
 }
 

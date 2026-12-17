@@ -35,9 +35,24 @@ extension TranslationTests {
         precondition(hub.draft.source == "明日\n会いましょう。")
         input.undoManager?.redo()
         precondition(hub.draft.source == "\n会いましょう。")
+        try await Task.sleep(for: .milliseconds(850))
+        precondition(!hub.draft.busy && hub.draft.error == nil && hub.draft.output.isEmpty)
         hub.clearWindow()
         try await Task.sleep(for: .milliseconds(100))
         precondition(input.string.isEmpty && input.undoManager?.canUndo == false)
-        print("Editable source, IME composition, newline, paste, cut, undo and redo PASS")
+        // Programmatic readers skip marked items, but explicit paste still inserts their plain text.
+        let markers: [NSPasteboard.PasteboardType] = [
+            .init("org.nspasteboard.ConcealedType"), .init("org.nspasteboard.TransientType"), .fileURL,
+        ]
+        for (index, marker) in markers.enumerated() {
+            let text = "example-\(index).txt"
+            hub.board.prepareForNewContents(with: .currentHostOnly)
+            hub.board.setString(marker == .fileURL ? "file:///example.txt" : "", forType: marker)
+            hub.board.setString(text, forType: .string)
+            input.selectAll(nil)
+            input.paste(nil)
+            precondition(hub.draft.source == text && !hub.draft.busy)
+        }
+        print("Editable source, IME composition, newline, explicit paste, cut, undo and redo PASS")
     }
 }
