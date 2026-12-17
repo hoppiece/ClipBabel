@@ -23,7 +23,7 @@ jobs:
       - name: Check the release tag against main
         if: startsWith(github.ref, 'refs/tags/')
         run: |
-          git merge-base --is-ancestor HEAD origin/main
+          test "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)"
           version=$(plutil -extract CFBundleShortVersionString raw Resources/Info.plist)
           [[ "$GITHUB_REF_NAME" == "v$version" ]]
       - name: Test model installation with an offline XPC service
@@ -32,8 +32,40 @@ jobs:
         run: make test-core
       - name: Build and verify the packaged app
         run: make package
+      - name: Reject ad hoc packages for distribution
+        run: |
+          if APPLE_TEAM_ID=TESTTEAM01 GITHUB_REF_NAME="v$(plutil -extract CFBundleShortVersionString raw Resources/Info.plist)" ./Scripts/package.sh release; then
+            exit 1
+          fi
+
+  sign:
+    name: Sign and notarize
+    needs: verify
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && !github.event.deleted
+    runs-on: macos-15
+    timeout-minutes: 350
+    environment: apple-release
+    env:
+      APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build the tagged app
+        run: make build
+      - name: Sign the framework, downloader and app
+        env:
+          APPLE_CERTIFICATE_P12: ${{ secrets.APPLE_CERTIFICATE_P12 }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+        run: ./Scripts/sign-release.sh
+      - name: Submit to Apple and staple the notarization ticket
+        env:
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+        run: ./Scripts/notarize.sh
+      - name: Verify Gatekeeper and the ticket after extracting the final ZIP
+        run: ./Scripts/package.sh release
       - name: Stage the release files
-        if: startsWith(github.ref, 'refs/tags/')
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ClipBabel-macOS-arm64
@@ -44,8 +76,7 @@ jobs:
 
   release:
     name: Publish GitHub Release
-    needs: verify
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: sign
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -81,10 +112,10 @@ jobs:
           ~~~
 
           Move **Clip Babel.app** to Applications after unzipping.
-          The app is ad hoc signed and has not been notarized by Apple. See the [installation guide](https://github.com/hoppiece/ClipBabel#install) for verification and first launch.
+          Clip Babel is signed with Developer ID and notarized by Apple. See the [installation guide](https://github.com/hoppiece/ClipBabel#install) for verification and first launch.
 
           **ClipBabel-macOS-arm64.zip** を展開し、**Clip Babel.app** を「アプリケーション」に移動してください。
-          アドホック署名版です。Apple の公証は受けていません。[初回起動と検証の手順](https://github.com/hoppiece/ClipBabel/blob/main/README.ja.md#インストール)をご確認ください。
+          Developer ID で署名し、Apple の公証を受けた配布版です。[初回起動と検証の手順](https://github.com/hoppiece/ClipBabel/blob/main/README.ja.md#インストール)をご確認ください。
 
           Built with PLaMo. Model weights are downloaded separately after license acceptance.
           EOF

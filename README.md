@@ -22,7 +22,7 @@ Copy text and click **あ / A** in the menu bar to translate it immediately on-d
 Requirements: Apple silicon Mac, macOS 15 or later.
 
 1. Download and unzip [ClipBabel-macOS-arm64.zip](https://github.com/hoppiece/ClipBabel/releases/latest/download/ClipBabel-macOS-arm64.zip), move **Clip Babel.app** to **Applications**, and open it.
-   Release builds are ad hoc signed (not notarized by Apple). If macOS blocks launch, allow it in **System Settings → Privacy & Security → Open Anyway** ([Apple Support](https://support.apple.com/en-us/102445)).
+   Starting with v1.0.4, GitHub releases are signed with Developer ID and notarized by Apple.
 2. On first launch, accept the [PLaMo Community License](https://plamo.preferredai.jp/info/plamo-community-license-en) to download the default 2B model (1.81 GB).
 
 <details>
@@ -35,12 +35,12 @@ cd ~/Downloads
 shasum -a 256 -c ClipBabel-macOS-arm64.zip.sha256
 ```
 
-You can also verify build provenance with [GitHub CLI](https://cli.github.com/manual/gh_attestation_verify) (after `gh auth login`; replace `v1.0.3` with your release tag):
+You can also verify build provenance with [GitHub CLI](https://cli.github.com/manual/gh_attestation_verify) (after `gh auth login`; replace `v1.0.4` with your release tag):
 
 ```sh
 gh attestation verify ClipBabel-macOS-arm64.zip --repo hoppiece/ClipBabel \
   --signer-workflow hoppiece/ClipBabel/.github/workflows/ci.yml \
-  --source-ref refs/tags/v1.0.3
+  --source-ref refs/tags/v1.0.4
 ```
 
 </details>
