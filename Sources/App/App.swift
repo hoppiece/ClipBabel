@@ -63,6 +63,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     // The clipboard reader and model worker are created only after consent and verification.
     private func startTranslation(modelURL: URL) {
         hub = TranslationHub(prefs: prefs, board: .general, modelURL: modelURL)
+        makeMenus()
         hub.activity = { [weak self] in self?.animation?.setBusy($0) }
         let root = TranslationWindow(hub: hub, settings: { [weak self] in self?.showSettings() })
         let size = window.contentLayoutRect.size
@@ -207,6 +208,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         edit.addItem(withTitle: ui[.copy], action: #selector(NSText.copy(_:)), keyEquivalent: "c")
         edit.addItem(withTitle: ui[.paste], action: #selector(NSText.paste(_:)), keyEquivalent: "v")
         edit.addItem(withTitle: ui[.selectAll], action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
+        if let hub {
+            edit.addItem(.separator())
+            hub.addTranslateItem(to: edit)
+        }
         let windowMenu = submenu(ui[.window])
         windowMenu.addItem(
             withTitle: ui[.close], action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")

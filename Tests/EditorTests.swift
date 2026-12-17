@@ -1,6 +1,12 @@
 import AppKit
 import SwiftUI
 
+// Exercise menu validation without activating the test process or changing the user's key window.
+private final class EditorTestWindow: NSWindow {
+    var active = false
+    override var isKeyWindow: Bool { active }
+}
+
 extension TranslationTests {
     @MainActor static func checkEditor(_ hub: TranslationHub) async throws {
         NSApplication.shared.setActivationPolicy(.prohibited)
@@ -8,7 +14,7 @@ extension TranslationTests {
         hub.clear()
         hub.showClipboard()
         let host = NSHostingView(rootView: TranslationWindow(hub: hub, settings: {}))
-        let window = NSWindow(
+        let window = EditorTestWindow(
             contentRect: NSRect(x: 0, y: 0, width: 480, height: 375),
             styleMask: [.titled, .resizable], backing: .buffered, defer: false)
         window.contentView = host
@@ -16,12 +22,36 @@ extension TranslationTests {
         guard let input = window.initialFirstResponder as? LocalTextView, input.isEditable,
             input.board.name == hub.board.name, window.makeFirstResponder(input)
         else { throw TranslationError.inference }
+        let menu = NSMenu()
+        hub.addTranslateItem(to: menu)
+        let command = menu.items[0]
+        func enabled() -> Bool {
+            menu.update()
+            return command.isEnabled
+        }
+        guard
+            let key = NSEvent.keyEvent(
+                with: .keyDown, location: .zero, modifierFlags: .command, timestamp: 0,
+                windowNumber: window.windowNumber, context: nil, characters: "\r",
+                charactersIgnoringModifiers: "\r", isARepeat: false, keyCode: 36)
+        else { throw TranslationError.inference }
+        window.active = true
+        precondition(!enabled())
         let none = NSRange(location: NSNotFound, length: 0)
         input.setMarkedText("あす", selectedRange: NSRange(location: 2, length: 0), replacementRange: none)
         precondition(input.hasMarkedText() && !hub.draft.hasText)
         input.insertText("明日", replacementRange: none)
         try await Task.sleep(for: .milliseconds(100))
         precondition(hub.windowState.source == "明日" && window.firstResponder === input)
+        precondition(enabled())
+        window.active = false
+        precondition(!enabled())
+        window.active = true
+        input.setMarkedText("は", selectedRange: NSRange(location: 1, length: 0), replacementRange: none)
+        precondition(!enabled())
+        hub.submit(nil)
+        precondition(!hub.windowState.busy)
+        input.insertText("", replacementRange: none)
         input.insertNewline(nil)
         _ = LocalClipboard.write("会いましょう。", to: hub.board)
         input.paste(nil)
@@ -53,6 +83,14 @@ extension TranslationTests {
             input.paste(nil)
             precondition(hub.draft.source == text && !hub.draft.busy)
         }
+        var starts = 0
+        hub.draft.activity = { if $0 { starts += 1 } }
+        precondition(enabled() && menu.performKeyEquivalent(with: key))
+        precondition(hub.draft.busy && !enabled())
+        hub.submit(nil)
+        precondition(starts == 1)
+        hub.clearWindow()
+        print("Command-Return dispatch, menu validation and IME isolation PASS")
         print("Editable source, IME composition, newline, explicit paste, cut, undo and redo PASS")
     }
 }

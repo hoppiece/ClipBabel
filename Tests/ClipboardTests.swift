@@ -124,9 +124,14 @@ extension TranslationTests {
             }
         }
         let translated = hub.draft.output
-        hub.edit("明日会いましょう。")
+        hub.edit(String(repeating: "明日会いましょう。", count: 40))
         precondition(hub.draft.previousOutput == translated && hub.draft.metrics == nil)
         hub.draft.translate()
+        for _ in 0..<500 where hub.draft.busy && hub.draft.output.isEmpty {
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        precondition(hub.draft.busy && !hub.draft.output.isEmpty)
+        precondition(hub.draft.displayedOutput == hub.draft.output)
         hub.edit("Edited during translation.")
         precondition(!hub.draft.busy && hub.draft.previousOutput == translated)
         hub.edit(" ")

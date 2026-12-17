@@ -28,7 +28,7 @@ enum UIKey: String, CaseIterable {
     case hide, help, helpIntro
     case edit, selectAll, window
     case close, minimize, licenseTitle, waiting
-    case changed, clipboardDenied, unsupported, concealed, tooLong, tooLongMax, empty
+    case changed, clipboardDenied, clipboardUnavailable, unsupported, concealed, tooLong, tooLongMax, empty
     case size, load, context, inference, truncated, noText
 }
 
