@@ -38,7 +38,7 @@ The download is ad hoc signed and has not been notarized by Apple. If macOS cann
 
 ### Build from source
 
-You’ll need Xcode Command Line Tools with the macOS 15 SDK or later and about 1 GB of working space for build files in addition to the models.
+You’ll need Xcode Command Line Tools with the macOS 15.4 SDK or later and about 1 GB of working space for build files in addition to the models.
 
 1. If you don't have the Command Line Tools, run `xcode-select --install` in Terminal and wait for the installer to finish.
 2. In Terminal, go to a folder where you want to keep the source code and run the following commands.
@@ -59,7 +59,7 @@ You’ll need Xcode Command Line Tools with the macOS 15 SDK or later and about 
 
 ## Type in the window
 
-Type in **Source** or paste with ⌘V. Clip Babel translates when you pause. Click **Translate** to start immediately. Press Return to insert a new line.
+Type in **Source** or paste with ⌘V. Press Return to insert a new line. Click **Translate** when you’re ready. As you edit, the previous translation stays dimmed until the new translation starts to appear.
 
 Once you edit the source, copying other text leaves your draft intact. Use **Open in Window** in the menu bar panel to view a copied passage, then **Back to Draft** to resume editing. Clip Babel keeps one draft in memory until you edit another passage or quit.
 

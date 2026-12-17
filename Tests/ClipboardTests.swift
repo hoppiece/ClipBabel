@@ -84,13 +84,21 @@ extension TranslationTests {
         precondition(hub.clip.output.contains("金曜") && translations == 5)
         print("Concealed, transient, oversized and manual clipboard handling PASS")
 
-        hub.clear()
         prefs.onCopy = false
-        hub.edit("Please send the report on Friday.")
+        let previous = hub.clip.output
+        hub.edit("Please send the report on Monday.")
         hub.edit("月曜日に会いましょう。")
+        try await Task.sleep(for: .milliseconds(850))
+        precondition(hub.draft.previousOutput == previous && hub.draft.output.isEmpty && !hub.draft.busy)
+        let revision = board.changeCount
+        hub.draft.copyResult(to: board)
+        precondition(!hub.draft.copied && board.changeCount == revision)
+        hub.draft.translate()
+        precondition(hub.draft.busy && hub.draft.displayedOutput == previous)
         for _ in 0..<1500 where hub.draft.output.isEmpty || hub.draft.busy {
             try await Task.sleep(for: .milliseconds(20))
         }
+        precondition(hub.draft.previousOutput.isEmpty)
         precondition(hub.draft.output.contains("Monday") && hub.windowState === hub.draft)
         prefs.onCopy = true
         copy("Please send the report on Friday.")
@@ -101,7 +109,7 @@ extension TranslationTests {
         precondition(hub.windowState === hub.clip)
         hub.showDraft()
         precondition(hub.windowState.source == "月曜日に会いましょう。")
-        print("Debounced input, clipboard isolation and draft recovery PASS")
+        print("Manual input, preview replacement, clipboard isolation and draft recovery PASS")
 
         if let eightB {
             for url in [eightB, file] {
@@ -115,9 +123,16 @@ extension TranslationTests {
                 print("Re-translated draft and clipboard with", url.lastPathComponent, "PASS")
             }
         }
+        let translated = hub.draft.output
+        hub.edit("明日会いましょう。")
+        precondition(hub.draft.previousOutput == translated && hub.draft.metrics == nil)
+        hub.draft.translate()
+        hub.edit("Edited during translation.")
+        precondition(!hub.draft.busy && hub.draft.previousOutput == translated)
         hub.edit(" ")
-        precondition(hub.draft.output.isEmpty && !hub.draft.canTranslate)
+        precondition(hub.draft.displayedOutput.isEmpty && !hub.draft.canTranslate)
         hub.edit("Do not translate this after clearing.")
+        hub.draft.translate()
         hub.clearWindow()
         try await Task.sleep(for: .milliseconds(750))
         precondition(!hub.windowState.hasText && !hub.draft.busy && hub.draft.output.isEmpty)

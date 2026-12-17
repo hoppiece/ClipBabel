@@ -82,21 +82,40 @@ enum InputGate {
 
 enum ClipboardInput: Sendable {
     case text(String)
-    case tooLarge, unsupported, concealed, changed
-    static func read(boardName: String, revision: Int, limit: Int) -> ClipboardInput {
-        // Obtain the requested pasteboard by name on the reader queue. Never ask
-        // the main thread to decode, lay out or tokenize an unbounded string.
-        let board = NSPasteboard(name: .init(boardName))
-        let types = Set(board.types ?? [])
-        guard board.changeCount == revision else { return .changed }
+    case tooLarge, unsupported, concealed, changed, denied
+
+    // Check the advertised types before requesting any payload. Pattern detection
+    // cannot identify arbitrary plain text or the confidential/temporary markers.
+    static func rejection(denied: Bool, types: @autoclosure () -> [NSPasteboard.PasteboardType]?)
+        -> ClipboardInput?
+    {
+        if denied { return .denied }
+        let types = Set(types() ?? [])
         if types.contains(.init("org.nspasteboard.ConcealedType"))
             || types.contains(.init("org.nspasteboard.TransientType"))
         {
             return .concealed
         }
-        guard !types.contains(.fileURL), types.contains(.string),
-            let bytes = board.data(forType: .string)
-        else { return .unsupported }
+        return types.contains(.fileURL) || !types.contains(.string) ? .unsupported : nil
+    }
+
+    static func read(boardName: String, revision: Int, limit: Int) -> ClipboardInput {
+        // Obtain the requested pasteboard by name on the reader queue. Never ask
+        // the main thread to decode, lay out or tokenize an unbounded string.
+        let board = NSPasteboard(name: .init(boardName))
+        var denied = false
+        if #available(macOS 15.4, *) { denied = board.accessBehavior == .alwaysDeny }
+        let rejection = rejection(denied: denied, types: board.types)
+        guard board.changeCount == revision else { return .changed }
+        if let rejection { return rejection }
+        guard let bytes = board.data(forType: .string) else {
+            if #available(macOS 15.4, *),
+                board.accessBehavior == .alwaysDeny || board.accessBehavior == .ask
+            {
+                return .denied
+            }
+            return .unsupported
+        }
         guard bytes.count <= InputGate.maxBytes else { return .tooLarge }
         guard let value = String(data: bytes, encoding: .utf8) else { return .unsupported }
         guard InputGate.accepts(value, limit: limit) else { return .tooLarge }
@@ -144,12 +163,13 @@ enum ClipboardInput: Sendable {
     }
 
     func edit(_ text: String) {
+        let previous = windowState.displayedOutput
         if !showingDraft {
             draft.clear()
             draft.target = clip.target
             showingDraft = true
         }
-        draft.edit(text)
+        draft.edit(text, previous: previous)
     }
 
     func showClipboard() { showingDraft = false }
@@ -205,11 +225,7 @@ enum ClipboardInput: Sendable {
 
     private func limitChanged() {
         cancelRead()
-        if !InputGate.accepts(draft.source, limit: prefs.limit) || draft.error == .tooLong
-            || draft.error == .tooLongMax
-        {
-            draft.translate()
-        }
+        draft.recheckLimit()
         if limitExceeded {
             message = nil
             revision = nil
@@ -265,6 +281,9 @@ enum ClipboardInput: Sendable {
             case .tooLarge: self.message = self.prefs.limitNote
             case .unsupported: self.message = .unsupported
             case .concealed: self.message = .concealed
+            case .denied:
+                self.message = .clipboardDenied
+                self.revision = nil
             case .changed: self.message = .changed
             }
         }

@@ -5,13 +5,13 @@ import SwiftUI
 final class Workspace: ObservableObject {
     @Published private(set) var source = ""
     @Published private(set) var output = ""
+    // A draft may display an older result, but it must never be offered as the current output.
+    @Published private(set) var previousOutput = ""
+    var displayedOutput: String { output.isEmpty ? previousOutput : output }
+
     @Published var target: Target = .automatic {
         didSet {
-            if target != oldValue {
-                let redo = job != nil || !output.isEmpty
-                resetResult()
-                if redo { translate() }
-            }
+            if target != oldValue && (busy || !output.isEmpty) { translate() }
         }
     }
     @Published private(set) var busy = false { didSet { if oldValue != busy { activity?(busy) } } }
@@ -39,25 +39,29 @@ final class Workspace: ObservableObject {
     var canTranslate: Bool { source.contains { !$0.isWhitespace } }
 
     func switchModel(to url: URL) {
-        let redo = busy || !output.isEmpty || error != nil
+        let redo = busy || !output.isEmpty || (error != nil && !overLimit)
         modelURL = url
         if redo { translate() }
     }
 
-    func edit(_ text: String) {
-        resetResult()
-        source = text
-        guard canTranslate else { return }
-        let id = generation
-        job = Task {
-            try? await Task.sleep(for: .milliseconds(650))
-            guard !Task.isCancelled, id == generation else { return }
-            job = nil
-            translate()
+    private var overLimit: Bool { error == .tooLong || error == .tooLongMax }
+
+    func recheckLimit() {
+        if !InputGate.accepts(source, limit: prefs.limit) {
+            resetResult()
+            error = prefs.limitNote
+        } else if overLimit {
+            error = nil
         }
     }
 
-    func resetResult() {
+    func edit(_ text: String, previous: String) {
+        source = text
+        resetResult(previous: canTranslate ? previous : "")
+    }
+
+    func resetResult(previous: String = "") {
+        previousOutput = previous
         generation = UUID()
         job?.cancel()
         job = nil
@@ -82,15 +86,13 @@ final class Workspace: ObservableObject {
     }
 
     func translate(forceSegments: Bool = false) {
-        resetResult()
-        guard hasText else {
+        resetResult(previous: previousOutput)
+        guard canTranslate else {
             error = .empty
             return
         }
-        guard InputGate.accepts(source, limit: prefs.limit) else {
-            error = prefs.limitNote
-            return
-        }
+        recheckLimit()
+        guard !overLimit else { return }
         busy = true
         let id = generation
         let start = ProcessInfo.processInfo.systemUptime
@@ -107,6 +109,7 @@ final class Workspace: ObservableObject {
                             return
                         }
                         self.metrics = part
+                        if !part.text.isEmpty && !self.previousOutput.isEmpty { self.previousOutput = "" }
                         self.output = part.text
                     }
                 }
@@ -127,6 +130,7 @@ final class Workspace: ObservableObject {
                 output = ""
                 self.error = (error as? TranslationError)?.key ?? .inference
             }
+            previousOutput = ""
             busy = false
             job = nil
         }
@@ -168,7 +172,7 @@ final class LocalTextView: NSTextView {
 
     override func copy(_ sender: Any?) {
         let range = selectedRange()
-        guard range.length > 0 else { return }
+        guard isSelectable, range.length > 0 else { return }
         _ = LocalClipboard.write((string as NSString).substring(with: range), to: board)
     }
     override func cut(_ sender: Any?) {
@@ -177,7 +181,10 @@ final class LocalTextView: NSTextView {
         delete(sender)
     }
     override func paste(_ sender: Any?) {
-        guard isEditable, let bytes = board.data(forType: .string) else { return }
+        // A user-initiated paste is allowed even when programmatic reads are denied.
+        guard isEditable, ClipboardInput.rejection(denied: false, types: board.types) == nil,
+            let bytes = board.data(forType: .string)
+        else { return }
         guard bytes.count <= InputGate.maxBytes else {
             (delegate as? TextPane.Coordinator)?.onTooLong()
             return
@@ -202,6 +209,7 @@ struct TextPane: NSViewRepresentable {
     let content: String
     let label: String
     let ui: InterfaceStrings
+    var isPreview = false
     var fittingHeightLimit: CGFloat? = nil
 
     var editor: TranslationHub?
@@ -324,6 +332,7 @@ struct TextPane: NSViewRepresentable {
     func updateNSView(_ scroll: NSScrollView, context: Context) {
         guard let view = scroll.documentView as? LocalTextView else { return }
         view.ui = ui
+        if !view.isEditable { view.isSelectable = !isPreview }
         view.setAccessibilityLabel(label)
         context.coordinator.editor = editor
         context.coordinator.onTooLong = onTooLong
@@ -367,7 +376,7 @@ enum MemoryUsage {
             }
         }
         guard status == KERN_SUCCESS else { return "—" }
-        let mib = Double(vm.resident_size) / 1_048_576
+        let mib = Double(vm.phys_footprint) / 1_048_576
         return mib >= 1024 ? String(format: "%.2f GiB", mib / 1024) : String(format: "%.0f MiB", mib)
     }
 }
@@ -448,9 +457,11 @@ private struct WindowContent: View {
     }
 
     private var translated: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        let preview = !state.previousOutput.isEmpty
+        let label = ui[preview ? .previousTranslation : .translation]
+        return VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 10) {
-                Text(ui[.translation]).font(.headline)
+                Text(label).font(.headline)
                 if state.busy, let m = state.metrics, m.total > 1 {
                     ProgressView(value: Double(m.part - 1), total: Double(m.total)).frame(width: 84)
                     Text("\(m.part) / \(m.total)").font(.caption).monospacedDigit().foregroundStyle(
@@ -487,8 +498,8 @@ private struct WindowContent: View {
                 }.font(.callout)
             }
             ZStack(alignment: .topLeading) {
-                TextPane(
-                    content: state.output, label: ui[.translation], ui: ui)
+                TextPane(content: state.displayedOutput, label: label, ui: ui, isPreview: preview)
+                    .opacity(preview ? 0.55 : 1)
                 if !hub.showingDraft, let message = hub.message {
                     Text(ui.notice(message, limit: prefs.limit)).foregroundStyle(.secondary)
                         .padding(.top, 4)
