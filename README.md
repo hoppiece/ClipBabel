@@ -32,7 +32,15 @@ Both models use Q4_K_M quantization. Installing 8B keeps 2B on disk. Clip Babel 
    shasum -a 256 -c ClipBabel-macOS-arm64.zip.sha256
    ```
 
-3. Double-click the ZIP, move **Clip Babel.app** to Applications and open it.
+3. For v1.0.1 and later, you can also check the ZIP’s build provenance with [GitHub CLI](https://cli.github.com/manual/gh_attestation_verify). This verifies that Clip Babel’s GitHub Actions workflow produced the ZIP for the specified tag. If you haven’t signed in to GitHub CLI, run `gh auth login` first. Replace `v1.0.1` with the tag of your download.
+
+   ```sh
+   gh attestation verify ClipBabel-macOS-arm64.zip --repo hoppiece/ClipBabel \
+     --signer-workflow hoppiece/ClipBabel/.github/workflows/ci.yml \
+     --source-ref refs/tags/v1.0.1
+   ```
+
+4. Double-click the ZIP, move **Clip Babel.app** to Applications and open it.
 
 The download is ad hoc signed and has not been notarized by Apple. If macOS cannot verify the developer, follow [Apple’s instructions](https://support.apple.com/en-us/102445) to select **System Settings → Privacy & Security → Open Anyway** only if you trust the source.
 
@@ -56,6 +64,8 @@ You’ll need Xcode Command Line Tools with the macOS 15.4 SDK or later and abou
 
 1. Choose **Translate on Copy** if you want every new text selection you copy to be translated in the background. This option is off by default.
 2. Open the [PLaMo Community License](https://plamo.preferredai.jp/info/plamo-community-license-en) in your browser. If you agree, select the agreement checkbox and click **Download**. Clip Babel downloads the 2B model from PFN on Hugging Face and verifies it.
+
+After losing your connection or quitting the app, retry the download. It resumes where you left off if the server supports it. Clicking **Cancel** during download discards the partial file.
 
 ## Type in the window
 
