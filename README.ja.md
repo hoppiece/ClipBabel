@@ -22,7 +22,7 @@
 動作環境: Apple シリコン搭載 Mac、macOS 15 以降
 
 1. [ClipBabel-macOS-arm64.zip](https://github.com/hoppiece/ClipBabel/releases/latest/download/ClipBabel-macOS-arm64.zip) を展開し、**Clip Babel.app** を「アプリケーション」へ移動して開きます。
-   アドホック署名版（Apple 未公証）のため、警告が出た場合は「システム設定」→「プライバシーとセキュリティ」→「このまま開く」で許可します（[Apple の案内](https://support.apple.com/ja-jp/102445)）。
+   v1.0.4 以降の GitHub 配布版は Developer ID で署名し、Apple の公証を受けています。
 2. 初回起動時に [PLaMo コミュニティライセンス](https://plamo.preferredai.jp/info/plamo-community-license-ja)に同意すると、標準の 2B モデル（1.81 GB）をダウンロードします。
 
 <details>
@@ -35,12 +35,12 @@ cd ~/Downloads
 shasum -a 256 -c ClipBabel-macOS-arm64.zip.sha256
 ```
 
-[GitHub CLI](https://cli.github.com/manual/gh_attestation_verify)（要 `gh auth login`）でビルド証明も確認できます。`v1.0.3` は対象のタグに置き換えてください。
+[GitHub CLI](https://cli.github.com/manual/gh_attestation_verify)（要 `gh auth login`）でビルド証明も確認できます。`v1.0.4` は対象のタグに置き換えてください。
 
 ```sh
 gh attestation verify ClipBabel-macOS-arm64.zip --repo hoppiece/ClipBabel \
   --signer-workflow hoppiece/ClipBabel/.github/workflows/ci.yml \
-  --source-ref refs/tags/v1.0.3
+  --source-ref refs/tags/v1.0.4
 ```
 
 </details>

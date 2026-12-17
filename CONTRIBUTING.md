@@ -47,6 +47,14 @@ When updating the model, check the Japanese and English license links on PFN’s
 
 ## Releases
 
-Update the marketing version and increment the build number in both property lists under `Resources` in a pull request. After it merges and CI passes, tag the merged commit on `main` with `v` followed by the marketing version, then push that tag. The workflow checks the version and ancestry, repeats the tests, and publishes the verified ZIP and checksum to GitHub Releases. Only the publishing job has write access.
+Run `make package` to check a local ad hoc build in `.build/dist/`. Keep this ZIP for local testing.
 
-Run `make package` to create the same files under `.build/dist/` locally. The ZIP contains the ad hoc signed app. It has no model weights and has not been notarized by Apple.
+For GitHub releases, configure the `apple-release` environment to accept only `v*` tags. Restrict tag creation and updates to trusted maintainers. Anyone who can tag arbitrary workflow code can access the signing credentials. Set the environment variable `APPLE_TEAM_ID` and these environment secrets.
+
+- `APPLE_CERTIFICATE_P12` contains a base64-encoded PKCS#12 file with one Developer ID Application identity, its private key and the Developer ID intermediate certificate.
+- `APPLE_CERTIFICATE_PASSWORD` unlocks that file.
+- `APPLE_ID` and `APPLE_APP_SPECIFIC_PASSWORD` authenticate with Apple's notary service. Use a dedicated app-specific password.
+
+Update the marketing version and increment the build number in both property lists under `Resources` in a pull request. After it merges and CI passes, tag the current tip of `main` with `v` followed by the marketing version, then push that tag.
+
+CI checks the tag and runs the tests before a separate macOS job builds and signs the framework, XPC service and app. It deletes the temporary keychain before submitting the app to Apple. After acceptance it staples the ticket, packages the app and checks the extracted ZIP with Gatekeeper. Only the publishing job can write a release. It attests the final ZIP and publishes it alongside the SHA-256 checksum. If notarization stalls, check the submission ID in the job log before retrying.
