@@ -2,7 +2,7 @@
 
 # Clip Babel
 
-[English](README.md)
+[Mac 版をダウンロード](https://github.com/hoppiece/ClipBabel/releases/latest/download/ClipBabel-macOS-arm64.zip) · [GitHub Releases](https://github.com/hoppiece/ClipBabel/releases/latest) · [English](README.md)
 
 Clip Babel は、Mac 上で日本語と英語を翻訳するアプリです。文章をコピーしてメニューバーの **あ / A** をクリックするか、ウインドウに直接入力して翻訳できます。原文や訳文を外部に送信しません。
 
@@ -11,8 +11,7 @@ Clip Babel は、Mac 上で日本語と英語を翻訳するアプリです。�
 ## システム要件
 
 - Apple シリコン搭載の Mac、macOS 15 以降
-- ビルドには macOS 15 以降の SDK を含む Xcode Command Line Tools と、モデルとは別に約 1 GB の作業用空き容量が必要です。
-- 初回ビルドとモデルのダウンロードにはインターネット接続が必要です。取得後はオフラインで翻訳できます。
+- アプリやモデルのダウンロードにはインターネット接続が必要です。取得後はオフラインで翻訳できます。
 
 | PLaMo 3 Translate | 推奨メモリ | ダウンロード容量 | モデルの合計容量 |
 | --- | --- | --- | --- |
@@ -22,6 +21,24 @@ Clip Babel は、Mac 上で日本語と英語を翻訳するアプリです。�
 どちらも Q4_K_M 版です。8B を追加しても 2B はディスクに残り、推論時は選択中のモデルだけを読み込みます。メモリの推奨値は目安です。長い文章やほかのアプリの使用状況によって必要量は変わります。
 
 ## インストール
+
+### ZIP からインストール
+
+1. [ClipBabel-macOS-arm64.zip](https://github.com/hoppiece/ClipBabel/releases/latest/download/ClipBabel-macOS-arm64.zip) と [SHA-256 ファイル](https://github.com/hoppiece/ClipBabel/releases/latest/download/ClipBabel-macOS-arm64.zip.sha256)を同じフォルダにダウンロードします。Xcode は不要です。
+2. 「ターミナル」で次のコマンドを実行します。保存先が異なる場合はフォルダ名を変更してください。結果が `OK` の場合のみ次に進みます。
+
+   ```sh
+   cd ~/Downloads
+   shasum -a 256 -c ClipBabel-macOS-arm64.zip.sha256
+   ```
+
+3. ZIP をダブルクリックして展開し、**Clip Babel.app** を「アプリケーション」に移して開きます。
+
+配布版はアドホック署名で、Apple の公証を受けていません。開発元を確認できないという警告が出た場合は、配布元を信頼できる場合に限り、[Apple の案内](https://support.apple.com/ja-jp/102445)に沿って「システム設定」→「プライバシーとセキュリティ」→「このまま開く」を選びます。
+
+### ソースからビルド
+
+macOS 15 以降の SDK を含む Xcode Command Line Tools と、モデルとは別に約 1 GB の作業用空き容量が必要です。
 
 1. Command Line Tools が未インストールの場合は、「ターミナル」で `xcode-select --install` を実行し、画面の案内に従ってインストールします。
 2. 「ターミナル」でソースコードを保存したいフォルダに移動し、次のコマンドを順番に実行します。
@@ -34,8 +51,11 @@ Clip Babel は、Mac 上で日本語と英語を翻訳するアプリです。�
    ```
 
    初回のビルドでは GitHub から llama.cpp を取得します。アプリはお使いの Mac でビルド・署名され、ホームフォルダ内の「アプリケーション」に入ります。
-3. 初回起動時に、コピーするたびにバックグラウンドで翻訳したい場合は **「コピー時に翻訳」** をオンにします。初期設定ではオフです。
-4. [PLaMo コミュニティライセンス](https://plamo.preferredai.jp/info/plamo-community-license-ja)をブラウザで確認し、同意する場合は「モデルの利用条件に同意します」にチェックを入れて **「ダウンロード」** をクリックします。PFN が Hugging Face で配布する 2B モデルをダウンロードして検証します。
+
+### 初回起動
+
+1. コピーするたびにバックグラウンドで翻訳したい場合は **「コピー時に翻訳」** をオンにします。初期設定ではオフです。
+2. [PLaMo コミュニティライセンス](https://plamo.preferredai.jp/info/plamo-community-license-ja)をブラウザで確認し、同意する場合は「モデルの利用条件に同意します」にチェックを入れて **「ダウンロード」** をクリックします。PFN が Hugging Face で配布する 2B モデルをダウンロードして検証します。
 
 ## ウインドウで入力して翻訳する
 
@@ -81,7 +101,10 @@ Clip Babel は、Mac 上で日本語と英語を翻訳するアプリです。�
 
 ## アップデート
 
-Clip Babel を終了し、インストール時に作成した `ClipBabel` フォルダで `git pull --ff-only && make install` を実行してから、アプリを開き直します。取得済みのモデルと設定はそのまま残ります。
+Clip Babel を終了してから、インストール方法に合わせて更新します。取得済みのモデルと設定は引き継がれます。
+
+- **ZIP 版** は [最新版](https://github.com/hoppiece/ClipBabel/releases/latest/download/ClipBabel-macOS-arm64.zip) と [SHA-256 ファイル](https://github.com/hoppiece/ClipBabel/releases/latest/download/ClipBabel-macOS-arm64.zip.sha256) をダウンロードして検証し、展開したアプリで以前のアプリを置き換えます。
+- **ソース版** は `ClipBabel` フォルダで `git pull --ff-only && make install` を実行します。
 
 ## プライバシーとライセンス
 

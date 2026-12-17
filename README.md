@@ -2,7 +2,7 @@
 
 # Clip Babel
 
-[日本語](README.ja.md)
+[Download for Mac](https://github.com/hoppiece/ClipBabel/releases/latest/download/ClipBabel-macOS-arm64.zip) · [GitHub Releases](https://github.com/hoppiece/ClipBabel/releases/latest) · [日本語](README.ja.md)
 
 Translate Japanese and English on your Mac. Copy text and click **あ / A** in the menu bar, or type directly in the Clip Babel window. Your text and translations stay on the device.
 
@@ -11,8 +11,7 @@ Translate Japanese and English on your Mac. Copy text and click **あ / A** in t
 ## System requirements
 
 - A Mac with Apple silicon running macOS 15 or later.
-- To build from source, install Xcode Command Line Tools with the macOS 15 SDK or later. Allow about 1 GB of working space for build files in addition to the models.
-- The first build and each model download need an internet connection. Translation works offline.
+- An internet connection to download the app and models. Translation works offline.
 
 | PLaMo 3 Translate | Recommended memory | Download size | Total model storage |
 | --- | --- | --- | --- |
@@ -22,6 +21,24 @@ Translate Japanese and English on your Mac. Copy text and click **あ / A** in t
 Both models use Q4_K_M quantization. Installing 8B keeps 2B on disk. Clip Babel loads only the selected model for translation. Memory recommendations are estimates and depend on the length of your text and other open apps.
 
 ## Install
+
+### Install from the ZIP
+
+1. Download [ClipBabel-macOS-arm64.zip](https://github.com/hoppiece/ClipBabel/releases/latest/download/ClipBabel-macOS-arm64.zip) and its [SHA-256 checksum](https://github.com/hoppiece/ClipBabel/releases/latest/download/ClipBabel-macOS-arm64.zip.sha256) to the same folder. You can use this build without Xcode.
+2. Verify the ZIP in Terminal. Adjust the folder if you saved the files elsewhere. Continue only if the result is `OK`.
+
+   ```sh
+   cd ~/Downloads
+   shasum -a 256 -c ClipBabel-macOS-arm64.zip.sha256
+   ```
+
+3. Double-click the ZIP, move **Clip Babel.app** to Applications and open it.
+
+The download is ad hoc signed and has not been notarized by Apple. If macOS cannot verify the developer, follow [Apple’s instructions](https://support.apple.com/en-us/102445) to select **System Settings → Privacy & Security → Open Anyway** only if you trust the source.
+
+### Build from source
+
+You’ll need Xcode Command Line Tools with the macOS 15 SDK or later and about 1 GB of working space for build files in addition to the models.
 
 1. If you don't have the Command Line Tools, run `xcode-select --install` in Terminal and wait for the installer to finish.
 2. In Terminal, go to a folder where you want to keep the source code and run the following commands.
@@ -34,8 +51,11 @@ Both models use Q4_K_M quantization. Installing 8B keeps 2B on disk. Clip Babel 
    ```
 
    The first build downloads the llama.cpp runtime from GitHub. It builds and signs the app locally and installs it in your user account’s Applications folder.
-3. On first launch, choose **Translate on Copy** if you want every new text selection you copy to be translated in the background. This option is off by default.
-4. Open the [PLaMo Community License](https://plamo.preferredai.jp/info/plamo-community-license-en) in your browser. If you agree, select the agreement checkbox and click **Download**. Clip Babel downloads the 2B model from PFN on Hugging Face and verifies it.
+
+### First launch
+
+1. Choose **Translate on Copy** if you want every new text selection you copy to be translated in the background. This option is off by default.
+2. Open the [PLaMo Community License](https://plamo.preferredai.jp/info/plamo-community-license-en) in your browser. If you agree, select the agreement checkbox and click **Download**. Clip Babel downloads the 2B model from PFN on Hugging Face and verifies it.
 
 ## Type in the window
 
@@ -81,7 +101,10 @@ If 8B fails verification, you can keep using 2B and retry the 8B download in Set
 
 ## Update
 
-Quit Clip Babel. In the `ClipBabel` source folder, run `git pull --ff-only && make install`, then reopen the app. Updating the app leaves your installed models and settings in place.
+Quit Clip Babel before updating. Your models and settings carry over.
+
+- **ZIP** — Download the [latest ZIP](https://github.com/hoppiece/ClipBabel/releases/latest/download/ClipBabel-macOS-arm64.zip) and [checksum](https://github.com/hoppiece/ClipBabel/releases/latest/download/ClipBabel-macOS-arm64.zip.sha256), verify the archive, then replace the previous app with the extracted copy.
+- **Source** — Run `git pull --ff-only && make install` in the `ClipBabel` source folder.
 
 ## Privacy and licenses
 

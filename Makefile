@@ -1,4 +1,4 @@
-.PHONY: build install dependencies test test-model icon
+.PHONY: build install dependencies test test-core test-model package icon
 
 build: dependencies
 	./Scripts/build.sh
@@ -12,6 +12,12 @@ dependencies:
 test:
 	./Scripts/build.sh test
 	./.build/ClipBabelTests.app/Contents/MacOS/ClipBabelTests
+
+test-core: dependencies
+	./Scripts/test-model.sh --offline
+
+package: build
+	./Scripts/package.sh
 
 test-model: dependencies
 	@test -n "$(MODEL)" || { echo 'Set MODEL to a local, licensed GGUF file.' >&2; exit 1; }
