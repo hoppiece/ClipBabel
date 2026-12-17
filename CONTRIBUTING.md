@@ -2,7 +2,7 @@
 
 ## Build
 
-Use Apple silicon, macOS 15 or later, and Xcode Command Line Tools with a macOS 15 or newer SDK. From the repository root, run the following commands.
+Use Apple silicon, macOS 15 or later, and Xcode Command Line Tools with a macOS 15.4 or newer SDK. From the repository root, run the following commands.
 
     make build
     open ".build/Clip Babel.app"
