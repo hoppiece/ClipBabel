@@ -15,7 +15,7 @@ Copy text and click **あ / A** in the menu bar to translate it immediately on-d
 - **Fully local inference**: Runs [PLaMo 3 Translate](https://huggingface.co/pfnet/plamo-3-translate-2b-GGUF) (`Q4_K_M`) on Apple silicon via `llama.cpp`. Works offline once the model is downloaded.
 - **No network access in the main app**: The main app enables App Sandbox without the `com.apple.security.network.client` entitlement. Model downloads are isolated in a separate XPC service that receives only a model ID and a write-only file handle—never clipboard or input text—and the main app verifies the downloaded file's SHA-256.
 - **No saved history**: Source text and translations stay in memory only. Clipboard items marked confidential or temporary (`ConcealedType` / `TransientType`) are skipped.
-- **Idle memory release**: Unloads the model after 60 seconds of inactivity or under macOS memory pressure.
+- **Model reuse**: Clip Babel keeps the model in memory after the first translation. It releases the model when you switch models, quit the app, or macOS signals memory pressure.
 
 ## Install
 
@@ -35,12 +35,12 @@ cd ~/Downloads
 shasum -a 256 -c ClipBabel-macOS-arm64.zip.sha256
 ```
 
-You can also verify build provenance with [GitHub CLI](https://cli.github.com/manual/gh_attestation_verify) (after `gh auth login`; replace `v1.0.4` with your release tag):
+You can also verify build provenance with [GitHub CLI](https://cli.github.com/manual/gh_attestation_verify) (after `gh auth login`; replace `v1.0.5` with your release tag):
 
 ```sh
 gh attestation verify ClipBabel-macOS-arm64.zip --repo hoppiece/ClipBabel \
   --signer-workflow hoppiece/ClipBabel/.github/workflows/ci.yml \
-  --source-ref refs/tags/v1.0.4
+  --source-ref refs/tags/v1.0.5
 ```
 
 </details>
