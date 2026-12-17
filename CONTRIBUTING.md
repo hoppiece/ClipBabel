@@ -17,19 +17,23 @@ Edit **Sources/App/ClipMark.swift** to change the vector artwork used in the men
 
 ## Tests
 
-Run **make test** to exercise setup on macOS. It uses a separate sandbox, a temporary directory, and a local URLProtocol fixture inside an XPC service without network permissions. No model, license acceptance or clipboard access is needed. Tests cover missing consent, cancellation, installation, receipt changes, corruption, recovery and both UI languages.
+Run **make test** to exercise setup on macOS. It uses a separate sandbox, a temporary directory, and a local URLProtocol fixture inside an XPC service without network permissions. No model, license acceptance or clipboard access is needed. Tests cover missing consent, cancellation, installation, receipt changes, corruption, recovery, model selection, fallback to 2B and both UI languages.
 
 To check translation with an existing Q4_K_M file whose license you have accepted, run the following command with its absolute path.
 
     make test-model MODEL="/path/to/plamo-3-translate-2b-Q4_K_M.gguf"
 
-The optional test validates the model digest, translates fixed samples and checks input limits, the 4,000-token boundary and context resets. It also checks rapid copies, automatic and manual translation, and skipped clipboard items using an isolated pasteboard. It does not install the model or change the app’s license receipt.
+To also test switching between 2B and 8B, pass a second licensed file as `MODEL_8B`.
+
+    make test-model MODEL="/path/to/plamo-3-translate-2b-Q4_K_M.gguf" MODEL_8B="/path/to/plamo-3-translate-8b-Q4_K_M.gguf"
+
+The optional test validates the model digest, translates fixed samples and checks input limits, the 4,000-token boundary and context resets. It also checks rapid copies, automatic and manual translation, skipped clipboard items, draft isolation and native text editing using an isolated pasteboard. It does not install the model or change the app’s license receipt.
 
 ## Project layout
 
 - **Sources/App** contains the SwiftUI and AppKit interface, translation worker, consent and model storage. The main app is sandboxed without network permissions.
-- **Sources/Downloader** contains the sandboxed XPC service. The app passes a write-only handle to a temporary file. The service only requests the pinned model, following HTTPS redirects within the approved domains.
-- **Sources/Shared** defines the XPC interface and the model revision, size and hash. Keep the interface independent of source text, clipboard contents and translation results.
+- **Sources/Downloader** contains the sandboxed XPC service. The app passes a model ID and a write-only handle to a temporary file. The service only requests the corresponding pinned model, following HTTPS redirects within the approved domains.
+- **Sources/Shared** defines the XPC interface and each model’s revision, size and hash. Keep the interface independent of source text, clipboard contents and translation results.
 - **Resources** contains the property lists, entitlements, icon and Japanese and English string tables. Add new UI keys in Localization.swift and update both languages.
 - **Licenses** contains the llama.cpp license. Link to PFN’s current model terms in both languages. Keep the Apache license at the repository root.
 

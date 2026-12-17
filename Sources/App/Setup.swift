@@ -8,7 +8,7 @@ struct Setup: View {
     private var ui: InterfaceStrings { prefs.ui }
 
     var body: some View {
-        if model.phase == .verifying && !model.agreed {
+        if model.ready || (model.phase == .verifying && !model.agreed) {
             ProgressView(ui[.verifying]).frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
             consentView
@@ -22,7 +22,7 @@ struct Setup: View {
                     .resizable().frame(width: 52, height: 52)
                 VStack(alignment: .leading, spacing: 3) {
                     Text(ui[.setup]).font(.title2.bold())
-                    Text(ModelSpec.name + "  ·  Q4_K_M  ·  1.81 GB").foregroundStyle(.secondary)
+                    Text(model.files.model.name + "  ·  Q4_K_M  ·  1.81 GB").foregroundStyle(.secondary)
                 }
                 Spacer()
                 Button(action: settings) { Image(systemName: "gearshape") }

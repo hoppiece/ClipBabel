@@ -17,7 +17,8 @@ enum UIKey: String, CaseIterable {
     case settings, settingsMenu, general, appLanguage, systemLanguage, alwaysOnTop
     case clipboard, onOpen, onCopy, copyNote, clipboardNote, enableWatching, characterLimit
     case target, automatic, japanese, english, autoHint, source
-    case translation, stop
+    case models, activeModel, experimental, addModel, modelNote
+    case translation, stop, typeHere, translate, draft, undo, redo, cut, paste
     case clear, copy, copyTranslation, copied, preparing, translating
     case retry, again, fewerLines, byParagraph
     case local, characters, oneCharacter

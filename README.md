@@ -4,13 +4,24 @@
 
 [日本語](README.ja.md)
 
-Copy Japanese or English text in any app, then click **あ / A** in the macOS menu bar to read the translation. Clip Babel runs [PLaMo 3 Translate 2B](https://huggingface.co/pfnet/plamo-3-translate-2b-GGUF) on your Mac. Your text and translations stay on the device.
+Translate Japanese and English on your Mac. Copy text and click **あ / A** in the menu bar, or type directly in the Clip Babel window. Your text and translations stay on the device.
 
 ![Copying two passages from a Kyoto itinerary and reading their English translations in the menu bar](docs/clipboard-en.gif)
 
-## Install
+## System requirements
 
-You'll need an **Apple silicon Mac running macOS 15 or later**, the Xcode Command Line Tools with the macOS 15 SDK or later, and space for the 1.81 GB model and build files.
+- A Mac with Apple silicon running macOS 15 or later.
+- To build from source, install Xcode Command Line Tools with the macOS 15 SDK or later. Allow about 1 GB of working space for build files in addition to the models.
+- The first build and each model download need an internet connection. Translation works offline.
+
+| PLaMo 3 Translate | Recommended memory | Download size | Total model storage |
+| --- | --- | --- | --- |
+| [2B](https://huggingface.co/pfnet/plamo-3-translate-2b-GGUF) (default) | 8 GB or more | 1.81 GB | 1.81 GB |
+| [8B](https://huggingface.co/pfnet/plamo-3-translate-8b-GGUF) (experimental add-on) | 16 GB or more | 5.28 GB | 7.09 GB |
+
+Both models use Q4_K_M quantization. Installing 8B keeps 2B on disk. Clip Babel loads only the selected model for translation. Memory recommendations are estimates and depend on the length of your text and other open apps.
+
+## Install
 
 1. If you don't have the Command Line Tools, run `xcode-select --install` in Terminal and wait for the installer to finish.
 2. In Terminal, go to a folder where you want to keep the source code and run the following commands.
@@ -24,9 +35,17 @@ You'll need an **Apple silicon Mac running macOS 15 or later**, the Xcode Comman
 
    The first build downloads the llama.cpp runtime from GitHub. It builds and signs the app locally and installs it in your user account’s Applications folder.
 3. On first launch, choose **Translate on Copy** if you want every new text selection you copy to be translated in the background. This option is off by default.
-4. Open the [PLaMo Community License](https://plamo.preferredai.jp/info/plamo-community-license-en) in your browser. If you agree, select the agreement checkbox and click **Download**. Clip Babel downloads the model from PFN on Hugging Face and verifies it. After that, you can translate offline.
+4. Open the [PLaMo Community License](https://plamo.preferredai.jp/info/plamo-community-license-en) in your browser. If you agree, select the agreement checkbox and click **Download**. Clip Babel downloads the 2B model from PFN on Hugging Face and verifies it.
 
-## Translate
+## Type in the window
+
+Type in **Source** or paste with ⌘V. Clip Babel translates when you pause. Click **Translate** to start immediately. Press Return to insert a new line.
+
+Once you edit the source, copying other text leaves your draft intact. Use **Open in Window** in the menu bar panel to view a copied passage, then **Back to Draft** to resume editing. Clip Babel keeps one draft in memory until you edit another passage or quit.
+
+![The translation window with a Japanese draft above its English translation](docs/window-en.png)
+
+## Translate from the menu bar
 
 1. Select text and copy it as usual. Try copying **明日の朝、駅で会いましょう。**
 2. Click **あ / A** in the menu bar. The ring spins while the translation is in progress. **Auto** translates Japanese into English and English into Japanese. Choose **Japanese** or **English** to set the output language yourself.
@@ -46,7 +65,15 @@ Click the gear in the panel or window to open **Settings**.
 
 Use **App Language** to switch the interface between English and Japanese. This is independent of the translation direction. Clip Babel registers no global keyboard shortcuts.
 
-### If text doesn't appear
+## Add and switch to 8B
+
+1. After setting up 2B, open **Settings**. Under **PLaMo 3 Translate**, click **Add…** next to **8B (Experimental)**.
+2. Review the model license. If you agree, select the checkbox and click **Download**. You can keep translating with 2B during the download.
+3. After verification, choose **8B (Experimental)** under **Translation Model**. Use the same menu to return to 2B. Clip Babel remembers your choice when you reopen the app.
+
+If 8B fails verification, you can keep using 2B and retry the 8B download in Settings.
+
+## If text doesn't appear
 
 - Copy plain text. Images, files, and items marked confidential or temporary are skipped. If you copied text before enabling **Translate on Copy**, use the reload button.
 - The default **Character Limit** is 30,000. Change it in Settings up to 50,000 or copy a shorter passage. Clipboard text over 2 MiB is skipped regardless of the character limit.
@@ -54,11 +81,11 @@ Use **App Language** to switch the interface between English and Japanese. This 
 
 ## Update
 
-Quit Clip Babel. In the `ClipBabel` source folder, run `git pull --ff-only && make install`, then reopen the app. Updating the app leaves the installed model and settings in place.
+Quit Clip Babel. In the `ClipBabel` source folder, run `git pull --ff-only && make install`, then reopen the app. Updating the app leaves your installed models and settings in place.
 
 ## Privacy and licenses
 
-Translation runs locally. Clip Babel keeps the current result in memory and saves no translation history. A separate download helper retrieves the model and receives no clipboard text.
+Translation runs locally. Clip Babel keeps the draft and current result in memory and saves no translation history. A separate download helper retrieves the model and receives no input text or translations.
 
 Clip Babel is licensed under [Apache 2.0](LICENSE). The model and llama.cpp have [separate terms](THIRD_PARTY_NOTICES.md). See [Contributing](CONTRIBUTING.md) for build and test instructions.
 

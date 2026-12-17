@@ -8,7 +8,7 @@ final class Workspace: ObservableObject {
     @Published var target: Target = .automatic {
         didSet {
             if target != oldValue {
-                let redo = busy || !output.isEmpty
+                let redo = job != nil || !output.isEmpty
                 resetResult()
                 if redo { translate() }
             }
@@ -22,11 +22,13 @@ final class Workspace: ObservableObject {
     @Published private(set) var metrics: TranslationProgress?
     let prefs: Preferences
     let worker: Worker
+    @Published private(set) var modelURL: URL
     var activity: ((Bool) -> Void)?
 
-    init(prefs: Preferences, worker: Worker) {
+    init(prefs: Preferences, worker: Worker, modelURL: URL) {
         self.prefs = prefs
         self.worker = worker
+        self.modelURL = modelURL
     }
 
     private var job: Task<Void, Never>?
@@ -34,6 +36,26 @@ final class Workspace: ObservableObject {
     private var generation = UUID()
 
     var hasText: Bool { !source.isEmpty }
+    var canTranslate: Bool { source.contains { !$0.isWhitespace } }
+
+    func switchModel(to url: URL) {
+        let redo = busy || !output.isEmpty || error != nil
+        modelURL = url
+        if redo { translate() }
+    }
+
+    func edit(_ text: String) {
+        resetResult()
+        source = text
+        guard canTranslate else { return }
+        let id = generation
+        job = Task {
+            try? await Task.sleep(for: .milliseconds(650))
+            guard !Task.isCancelled, id == generation else { return }
+            job = nil
+            translate()
+        }
+    }
 
     func resetResult() {
         generation = UUID()
@@ -72,9 +94,11 @@ final class Workspace: ObservableObject {
         busy = true
         let id = generation
         let start = ProcessInfo.processInfo.systemUptime
-        job = Task { [source, target, worker] in
+        job = Task { [source, target, worker, modelURL] in
             do {
-                let result = try await worker.run(source, target, forceSegments: forceSegments) { part in
+                let result = try await worker.run(
+                    source, target, modelURL: modelURL, forceSegments: forceSegments
+                ) { part in
                     Task { @MainActor in
                         guard self.generation == id, self.busy else { return }
                         if let old = self.metrics,
@@ -122,16 +146,53 @@ final class Workspace: ObservableObject {
 // Plain text on both sides. Keep the macOS Writing Tools, automatic suggestions,
 // spelling, link previews and smart substitutions out of the translation path.
 final class LocalTextView: NSTextView {
-    var ui = InterfaceStrings.forLanguage(.system)
+    var ui = InterfaceStrings.forLanguage(.system) {
+        didSet { if oldValue.code != ui.code { needsDisplay = true } }
+    }
+
+    override func draw(_ dirtyRect: NSRect) {
+        super.draw(dirtyRect)
+        // The bound source can still be empty while an IME displays marked text.
+        guard isEditable, string.isEmpty else { return }
+        var attributes = typingAttributes
+        attributes[.foregroundColor] = NSColor.placeholderTextColor
+        (ui[.typeHere] as NSString).draw(at: textContainerOrigin, withAttributes: attributes)
+    }
+
+    var board: NSPasteboard = .general
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        guard isEditable else { return }
+        window?.initialFirstResponder = self
+    }
 
     override func copy(_ sender: Any?) {
         let range = selectedRange()
         guard range.length > 0 else { return }
-        _ = LocalClipboard.write((string as NSString).substring(with: range))
+        _ = LocalClipboard.write((string as NSString).substring(with: range), to: board)
+    }
+    override func cut(_ sender: Any?) {
+        guard isEditable, selectedRange().length > 0 else { return }
+        copy(sender)
+        delete(sender)
+    }
+    override func paste(_ sender: Any?) {
+        guard isEditable, let bytes = board.data(forType: .string) else { return }
+        guard bytes.count <= InputGate.maxBytes else {
+            (delegate as? TextPane.Coordinator)?.onTooLong()
+            return
+        }
+        if let text = String(data: bytes, encoding: .utf8) {
+            insertText(text, replacementRange: selectedRange())
+        }
     }
     override func menu(for event: NSEvent) -> NSMenu? {
         let menu = NSMenu()
+        if isEditable { menu.addItem(withTitle: ui[.cut], action: #selector(cut(_:)), keyEquivalent: "x") }
         menu.addItem(withTitle: ui[.copy], action: #selector(copy(_:)), keyEquivalent: "c")
+        if isEditable {
+            menu.addItem(withTitle: ui[.paste], action: #selector(paste(_:)), keyEquivalent: "v")
+        }
         menu.addItem(withTitle: ui[.selectAll], action: #selector(selectAll(_:)), keyEquivalent: "a")
         return menu
     }
@@ -142,6 +203,57 @@ struct TextPane: NSViewRepresentable {
     let label: String
     let ui: InterfaceStrings
     var fittingHeightLimit: CGFloat? = nil
+
+    var editor: TranslationHub?
+    var onTooLong: () -> Void = {}
+
+    @MainActor final class Coordinator: NSObject, NSTextViewDelegate {
+        weak var editor: TranslationHub?
+        var onTooLong: () -> Void = {}
+
+        weak var input: NSTextView?
+
+        func observeEdits(in view: NSTextView) {
+            input = view
+            // AppKit can undo text storage edits without sending textDidChange.
+            for name in [Notification.Name.NSUndoManagerDidUndoChange, .NSUndoManagerDidRedoChange] {
+                NotificationCenter.default.addObserver(
+                    self, selector: #selector(historyChanged(_:)), name: name, object: nil)
+            }
+        }
+
+        @objc private func historyChanged(_ note: Notification) {
+            guard let input, let manager = note.object as? UndoManager, manager === input.undoManager else {
+                return
+            }
+            commit(input)
+        }
+
+        func textView(_ view: NSTextView, shouldChangeTextIn range: NSRange, replacementString: String?)
+            -> Bool
+        {
+            guard let editor, let replacementString else { return true }
+            guard
+                InputGate.canReplace(
+                    view.string, range: range, with: replacementString, limit: editor.prefs.limit)
+            else {
+                onTooLong()
+                return false
+            }
+            return true
+        }
+
+        func textDidChange(_ notification: Notification) {
+            if let view = notification.object as? NSTextView { commit(view) }
+        }
+
+        func commit(_ view: NSTextView) {
+            guard let editor, !view.hasMarkedText(), editor.windowState.source != view.string else { return }
+            editor.edit(view.string)
+        }
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator() }
 
     func sizeThatFits(_ proposal: ProposedViewSize, nsView: NSScrollView, context: Context) -> CGSize? {
         guard let limit = fittingHeightLimit, let width = proposal.width, width.isFinite, width > 0,
@@ -163,9 +275,9 @@ struct TextPane: NSViewRepresentable {
         scroll.hasVerticalScroller = true
         scroll.autohidesScrollers = true
         let view = LocalTextView(frame: .zero)
-        view.isEditable = false
+        view.isEditable = editor != nil
         view.isSelectable = true
-        view.allowsUndo = false
+        view.allowsUndo = view.isEditable
         view.isRichText = false
         view.importsGraphics = false
         view.usesFindBar = false
@@ -200,6 +312,11 @@ struct TextPane: NSViewRepresentable {
         view.isVerticallyResizable = true
         view.autoresizingMask = [.width]
         view.maxSize = NSSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude)
+        if let editor {
+            context.coordinator.observeEdits(in: view)
+            view.board = editor.board
+            view.delegate = context.coordinator
+        }
         scroll.documentView = view
         return scroll
     }
@@ -208,7 +325,19 @@ struct TextPane: NSViewRepresentable {
         guard let view = scroll.documentView as? LocalTextView else { return }
         view.ui = ui
         view.setAccessibilityLabel(label)
+        context.coordinator.editor = editor
+        context.coordinator.onTooLong = onTooLong
+        guard !view.hasMarkedText() else { return }
         if view.string != content {
+            if view.isEditable {
+                // Only a replacement from outside the text view starts a new undo history.
+                view.breakUndoCoalescing()
+                view.undoManager?.removeAllActions()
+                view.string = content
+                view.setSelectedRange(NSRange(location: 0, length: 0))
+                view.scrollToBeginningOfDocument(nil)
+                return
+            }
             let frame = scroll.contentView.bounds
             let atEnd = frame.maxY >= view.bounds.maxY - 8
             let prior = view.string
@@ -244,17 +373,20 @@ enum MemoryUsage {
 }
 
 struct TranslationWindow: View {
+    @ObservedObject var hub: TranslationHub
+    let settings: () -> Void
+
+    var body: some View {
+        WindowContent(state: hub.windowState, prefs: hub.prefs, hub: hub, settings: settings)
+    }
+}
+
+private struct WindowContent: View {
     @ObservedObject var state: Workspace
     @ObservedObject var prefs: Preferences
     @ObservedObject var hub: TranslationHub
     let settings: () -> Void
-
-    init(hub: TranslationHub, settings: @escaping () -> Void) {
-        self.hub = hub
-        self.state = hub.clip
-        self.prefs = hub.prefs
-        self.settings = settings
-    }
+    @State private var rejectedInput = false
 
     private var ui: InterfaceStrings { prefs.ui }
 
@@ -272,44 +404,47 @@ struct TranslationWindow: View {
         }.padding(.horizontal, 16).frame(height: 44)
     }
 
-    private var empty: some View {
-        VStack(spacing: 14) {
-            if hub.reading {
-                ProgressView(ui[.loading])
-            } else {
-                Image(systemName: "doc.on.clipboard").font(.largeTitle).foregroundStyle(.secondary)
-                Text(ui.notice(hub.emptyMessage, limit: prefs.limit))
-                    .foregroundStyle(.secondary).multilineTextAlignment(.center)
-                if hub.limitExceeded {
-                    Button(ui[.openSettings], action: settings).buttonStyle(.borderedProminent)
-                } else {
-                    Button(ui[.translateClipboard]) { hub.read(.refresh) }.buttonStyle(.borderedProminent)
-                }
-            }
-        }
-        .padding(24).frame(maxWidth: .infinity, maxHeight: .infinity)
-    }
-
     private var original: some View {
-        VStack(spacing: 8) {
+        VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
                 Text(ui[.source]).font(.headline)
                 let count = state.metrics.map { " · " + ui.count(.tokens, $0.sourceTokens) } ?? ""
                 Text(ui.count(.characters, state.source.count) + count)
                     .font(.caption).foregroundStyle(.secondary).monospacedDigit().lineLimit(1)
                     .help(ui[.counts])
-                Spacer()
-                Button {
-                    hub.read(.refresh)
-                } label: {
-                    Image(systemName: "arrow.clockwise")
+                Spacer(minLength: 0)
+                if !hub.showingDraft && hub.draft.hasText {
+                    Button(ui[.draft], action: hub.showDraft).buttonStyle(.link)
                 }
-                .buttonStyle(.borderless).help(ui[.refresh]).accessibilityLabel(ui[.refresh])
-                Button(action: hub.clear) { Image(systemName: "xmark.circle") }
+                if hub.reading {
+                    ProgressView().controlSize(.small)
+                } else {
+                    Button {
+                        hub.showClipboard()
+                        hub.read(.refresh)
+                    } label: {
+                        if state.hasText || hub.draft.hasText {
+                            Image(systemName: "doc.on.clipboard")
+                        } else {
+                            Label(ui[.translateClipboard], systemImage: "doc.on.clipboard")
+                        }
+                    }
+                    .buttonStyle(.borderless).help(ui[.translateClipboard]).accessibilityLabel(
+                        ui[.translateClipboard])
+                }
+                Button(action: hub.clearWindow) { Image(systemName: "xmark.circle") }
                     .buttonStyle(.borderless).help(ui[.clear]).accessibilityLabel(ui[.clear])
+                    .disabled(!state.hasText && (hub.showingDraft || hub.message == nil))
             }.frame(height: 28)
-            TextPane(content: state.source, label: ui[.source], ui: ui)
-        }.padding(.horizontal, 20).padding(.vertical, 12)
+            TextPane(
+                content: state.source, label: ui[.source], ui: ui, editor: hub,
+                onTooLong: { rejectedInput = true }
+            )
+        }
+        .padding(.horizontal, 20).padding(.vertical, 12)
+        .alert(ui.notice(prefs.limitNote, limit: prefs.limit), isPresented: $rejectedInput) {
+            Button(ui[.close], role: .cancel) {}
+        }
     }
 
     private var translated: some View {
@@ -331,7 +466,8 @@ struct TranslationWindow: View {
                 if state.busy {
                     Button(ui[.stop]) { state.resetResult() }.keyboardShortcut(.cancelAction)
                 } else if state.output.isEmpty && state.error == nil {
-                    Button(ui[.again]) { state.translate() }
+                    Button(ui[.translate]) { state.translate() }
+                        .buttonStyle(.borderedProminent).disabled(!state.canTranslate)
                 } else {
                     Button {
                         state.copyResult(to: hub.board)
@@ -353,7 +489,10 @@ struct TranslationWindow: View {
             ZStack(alignment: .topLeading) {
                 TextPane(
                     content: state.output, label: ui[.translation], ui: ui)
-                if let issue = state.error {
+                if !hub.showingDraft, let message = hub.message {
+                    Text(ui.notice(message, limit: prefs.limit)).foregroundStyle(.secondary)
+                        .padding(.top, 4)
+                } else if let issue = state.error {
                     HStack(alignment: .firstTextBaseline) {
                         Label(ui.notice(issue, limit: prefs.limit), systemImage: "exclamationmark.circle")
                             .foregroundStyle(.red)
@@ -366,7 +505,8 @@ struct TranslationWindow: View {
 
     private var status: some View {
         HStack(spacing: 12) {
-            Label(ui[.local], systemImage: "lock")
+            let model = ModelSpec.allCases.first { $0.filename == state.modelURL.lastPathComponent }
+            Label(ui[.local] + " · " + (model?.label ?? ""), systemImage: "lock")
             if prefs.onCopy {
                 ViewThatFits(in: .horizontal) {
                     Label(ui[.onCopy], systemImage: "doc.on.clipboard").fixedSize()
@@ -393,16 +533,10 @@ struct TranslationWindow: View {
         VStack(spacing: 0) {
             toolbar
             Divider()
-            Group {
-                if state.hasText && !hub.reading {
-                    VStack(spacing: 0) {
-                        original
-                        Divider()
-                        translated
-                    }
-                } else {
-                    empty
-                }
+            VStack(spacing: 0) {
+                original
+                Divider()
+                translated
             }.background(Color(nsColor: .textBackgroundColor))
             Divider()
             status

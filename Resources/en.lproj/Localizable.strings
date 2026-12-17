@@ -13,6 +13,19 @@
 "clipboardNote" = "Items marked as confidential are skipped.";
 "characterLimit" = "Character Limit";
 
+"models" = "PLaMo 3 Translate";
+"activeModel" = "Translation Model";
+"experimental" = "8B (Experimental)";
+"addModel" = "Add…";
+"modelNote" = "Download 8B (5.28 GB) from PFN. We recommend at least 16 GB of memory. Once installed, you can switch between 2B and 8B in Settings.";
+"typeHere" = "Type or paste text to translate";
+"translate" = "Translate";
+"draft" = "Back to Draft";
+"undo" = "Undo";
+"redo" = "Redo";
+"cut" = "Cut";
+"paste" = "Paste";
+
 /* Translation */
 "target" = "Translate to";
 "automatic" = "Auto";
@@ -62,7 +75,7 @@
 "quit" = "Quit Clip Babel";
 "hide" = "Hide Clip Babel";
 "help" = "Clip Babel Help";
-"helpIntro" = "Copy text, then click the Clip Babel icon in the menu bar.\n\nTurn on Translate on Copy in Settings to follow each new copy. The original stays on your clipboard until you copy the translation.";
+"helpIntro" = "Type in the translation window or copy text and click the menu bar icon.\n\nTurn on Translate on Copy to translate new copies in the menu bar while keeping your draft in the window.";
 "edit" = "Edit";
 "selectAll" = "Select All";
 "window" = "Window";
@@ -78,7 +91,7 @@
 "tooLongMax" = "Text exceeds %@. Split it into sections.";
 
 /* Translation errors */
-"empty" = "Copy some text to translate.";
+"empty" = "Type or paste text to translate.";
 "size" = "The text is too long. Translate it in sections.";
 "load" = "Couldn’t load the model. Restart Clip Babel.";
 "context" = "Not enough memory. Close other apps and try again.";

@@ -1,6 +1,6 @@
 import Foundation
 
-// The service owns a single request and only receives a write-only file descriptor.
+// The service owns a single request and receives a model ID and a write-only descriptor.
 // All request state, including cancellation, is confined to the delegate queue.
 private final class Transfer: NSObject, ModelDownload, URLSessionDataDelegate, @unchecked Sendable {
     private let queue: OperationQueue = {
@@ -13,13 +13,15 @@ private final class Transfer: NSObject, ModelDownload, URLSessionDataDelegate, @
     private var completion: ((Bool) -> Void)?
     private var finished = false
     private var bytes: Int64 = 0
+    private var expectedSize: Int64 = 0
 
-    func fetch(to file: FileHandle, reply: @escaping (Bool) -> Void) {
+    func fetch(modelID: Int, to file: FileHandle, reply: @escaping (Bool) -> Void) {
         queue.addOperation { [self] in
-            guard !finished, session == nil else {
+            guard !finished, session == nil, let model = ModelSpec(rawValue: modelID) else {
                 reply(false)
                 return
             }
+            expectedSize = model.size
             output = file
             completion = reply
             let config = URLSessionConfiguration.ephemeral
@@ -34,7 +36,7 @@ private final class Transfer: NSObject, ModelDownload, URLSessionDataDelegate, @
             #endif
             let client = URLSession(configuration: config, delegate: self, delegateQueue: queue)
             session = client
-            client.dataTask(with: ModelSpec.url).resume()
+            client.dataTask(with: model.url).resume()
         }
     }
 
@@ -73,7 +75,7 @@ private final class Transfer: NSObject, ModelDownload, URLSessionDataDelegate, @
         let length = response.expectedContentLength
         guard let http = response as? HTTPURLResponse, http.statusCode == 200,
             let url = http.url, ModelSpec.allows(url),
-            length == -1 || length == ModelSpec.size
+            length == -1 || length == expectedSize
         else {
             completionHandler(.cancel)
             return
@@ -84,7 +86,7 @@ private final class Transfer: NSObject, ModelDownload, URLSessionDataDelegate, @
     func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
         guard !finished, let output else { return }
         bytes += Int64(data.count)
-        guard bytes <= ModelSpec.size else {
+        guard bytes <= expectedSize else {
             finish(false)
             return
         }
@@ -92,7 +94,7 @@ private final class Transfer: NSObject, ModelDownload, URLSessionDataDelegate, @
     }
 
     func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
-        finish(error == nil && bytes == ModelSpec.size)
+        finish(error == nil && bytes == expectedSize)
     }
 }
 

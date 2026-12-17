@@ -3,9 +3,11 @@ import Foundation
 
 // Reading the terms is a browser action. Launch and consent checks stay offline.
 enum ModelConsent {
-    static let receipt = "plamo-community-license/1/\(ModelSpec.sha256)"
+    static func receipt(for model: ModelSpec) -> String {
+        "plamo-community-license/1/\(model.sha256)"
+    }
 
-    static func accepts(_ saved: String?, for current: String = receipt) -> Bool {
+    static func accepts(_ saved: String?, for current: String) -> Bool {
         if saved == current { return true }
         // The first release hashed the bundled terms with this specific model.
         // Accept that exact pair until the model or the consent version changes.
@@ -21,12 +23,15 @@ final class ModelStore: ObservableObject {
         case consent, downloading, verifying, ready
         case failed(UIKey)
     }
-    static let receiptKey = "modelLicenseReceipt"
+    var receiptKey: String {
+        files.model == .twoB ? "modelLicenseReceipt" : "modelLicenseReceipt.8B"
+    }
+    var receipt: String { ModelConsent.receipt(for: files.model) }
     let files: ModelFiles
     @Published private(set) var phase = Phase.consent
     @Published private(set) var progress = 0.0
     @Published var agreed = false
-    var didBecomeReady: (() -> Void)?
+    var didVerify: (() -> Void)?
     var ready: Bool { phase == .ready }
     var canDownload: Bool {
         guard agreed else { return false }
@@ -52,8 +57,7 @@ final class ModelStore: ObservableObject {
     // Startup never contacts the service. No receipt means no inference.
     func checkInstallation() {
         guard phase == .consent else { return }
-        files.removeAbandonedTransfers()
-        guard ModelConsent.accepts(defaults.string(forKey: Self.receiptKey)),
+        guard ModelConsent.accepts(defaults.string(forKey: receiptKey), for: receipt),
             FileManager.default.fileExists(atPath: files.installed.path)
         else { return }
         verify(files.installed, installing: false)
@@ -84,13 +88,14 @@ final class ModelStore: ObservableObject {
                 completed(id, success: false)
                 return
             }
-            remote.fetch(to: handle) { [weak self] ok in
+            remote.fetch(modelID: files.model.rawValue, to: handle) { [weak self] ok in
                 Task { @MainActor in self?.completed(id, success: ok) }
             }
+            let size = files.model.size
             monitor = Task { [weak self] in
                 while !Task.isCancelled, self?.generation == id {
                     let bytes = max(0, ModelFiles.byteCount(path))
-                    self?.progress = min(1, Double(bytes) / Double(ModelSpec.size))
+                    self?.progress = min(1, Double(bytes) / Double(size))
                     try? await Task.sleep(for: .milliseconds(250))
                 }
             }
@@ -110,7 +115,9 @@ final class ModelStore: ObservableObject {
     private func verify(_ url: URL, installing: Bool) {
         phase = .verifying
         let id = generation
-        let check = Task.detached(priority: .userInitiated) { ModelFiles.verify(url) }
+        let check = Task.detached(priority: .userInitiated) { [files] in
+            ModelFiles.verify(url, model: files.model)
+        }
         verifier = check
         Task { [weak self] in
             let valid = await check.value
@@ -118,6 +125,7 @@ final class ModelStore: ObservableObject {
             verifier = nil
             guard valid else {
                 fail(.integrityError)
+                didVerify?()
                 return
             }
             if installing {
@@ -130,10 +138,10 @@ final class ModelStore: ObservableObject {
                     return
                 }
                 temporaryURL = nil
-                defaults.set(ModelConsent.receipt, forKey: Self.receiptKey)
+                defaults.set(receipt, forKey: receiptKey)
             }
             phase = .ready
-            didBecomeReady?()
+            didVerify?()
         }
     }
 
@@ -168,5 +176,51 @@ final class ModelStore: ObservableObject {
         reset()
         agreed = false
         phase = .consent
+    }
+}
+
+// Keep 2B available even if an optional download or verification fails.
+@MainActor
+final class ModelLibrary: ObservableObject {
+    let standard: ModelStore
+    let experimental: ModelStore
+    private let defaults: UserDefaults
+    private let selectionKey = "translationModel"
+    @Published private(set) var selected: ModelSpec = .twoB
+    @Published private(set) var ready = false
+    var didSelect: ((URL) -> Void)?
+
+    init(directory: URL = ModelFiles.standard.directory, defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+        standard = ModelStore(files: ModelFiles(directory: directory), defaults: defaults)
+        experimental = ModelStore(files: ModelFiles(directory: directory, model: .eightB), defaults: defaults)
+        standard.didVerify = { [weak self] in self?.restoreSelection() }
+        experimental.didVerify = { [weak self] in
+            guard let self, !ready else { return }
+            select(experimental.ready ? .eightB : .twoB)
+        }
+    }
+
+    func start() {
+        standard.files.removeAbandonedTransfers()
+        standard.checkInstallation()
+    }
+
+    private func restoreSelection() {
+        guard standard.ready else { return }
+        if defaults.integer(forKey: selectionKey) == ModelSpec.eightB.rawValue {
+            experimental.checkInstallation()
+            if experimental.phase == .verifying { return }
+        }
+        select(.twoB)
+    }
+
+    func select(_ model: ModelSpec) {
+        let store = model == .twoB ? standard : experimental
+        guard standard.ready, store.ready, !ready || selected != model else { return }
+        selected = model
+        defaults.set(model.rawValue, forKey: selectionKey)
+        ready = true
+        didSelect?(store.files.installed)
     }
 }

@@ -219,9 +219,8 @@ final class Translator {
 }
 
 actor Worker {
-    private let modelURL: URL
+    private var loadedURL: URL?
     private var translator: Translator?
-    init(modelURL: URL) { self.modelURL = modelURL }
     private var stopped = false
 
     func shutDown() {
@@ -229,13 +228,27 @@ actor Worker {
         translator = nil
     }
 
+    func unload(_ url: URL) {
+        if loadedURL == url {
+            translator = nil
+            loadedURL = nil
+        }
+    }
+
     func run(
-        _ source: String, _ target: Target, forceSegments: Bool = false,
+        _ source: String, _ target: Target, modelURL: URL, forceSegments: Bool = false,
         update: @Sendable (TranslationProgress) -> Void
     ) throws -> TranslationProgress {
         try Task.checkCancellation()
         guard !stopped else { throw CancellationError() }
-        if translator == nil { translator = try Translator(file: modelURL) }
+        // A cancelled job may still be unwinding when the user switches models.
+        // Release its weights on this actor before allocating the next ones.
+        if loadedURL != modelURL {
+            translator = nil
+            loadedURL = nil
+            translator = try Translator(file: modelURL)
+            loadedURL = modelURL
+        }
         guard let translator else { throw TranslationError.load }
         try Task.checkCancellation()
         return try translator.translate(source, into: target, forceSegments: forceSegments, update: update)

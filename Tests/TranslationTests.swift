@@ -4,17 +4,24 @@ import Foundation
 @main
 enum TranslationTests {
     static func main() async throws {
-        guard CommandLine.arguments.count == 2 else { throw TranslationError.load }
+        guard (2...3).contains(CommandLine.arguments.count) else { throw TranslationError.load }
         let file = URL(fileURLWithPath: CommandLine.arguments[1])
         guard ModelFiles.verify(file) else { throw TranslationError.load }
-        guard InputGate.accepts(String(repeating: "語", count: 30000), limit: 30000),
+        let eightB = CommandLine.arguments.dropFirst(2).first.flatMap {
+            $0.isEmpty ? nil : URL(fileURLWithPath: $0)
+        }
+        if let eightB, !ModelFiles.verify(eightB, model: .eightB) { throw TranslationError.load }
+        let selection = NSRange(location: 1, length: 2)
+        guard InputGate.canReplace("a🌿c", range: selection, with: "あ", limit: 3),
+            !InputGate.canReplace("a🌿c", range: selection, with: "あい", limit: 3),
+            InputGate.accepts(String(repeating: "語", count: 30000), limit: 30000),
             !InputGate.accepts(String(repeating: "字", count: 30001), limit: 30000),
             !InputGate.accepts(String(repeating: "あ", count: 500000), limit: 30000)
         else {
             throw TranslationError.size
         }
         try check(Translator(file: file))
-        try await checkClipboard(file: file)
+        try await checkClipboard(file: file, eightB: eightB)
         print("PASS")
     }
 

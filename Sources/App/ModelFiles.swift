@@ -7,7 +7,14 @@ extension Digest {
 
 struct ModelFiles: Sendable {
     let directory: URL
-    var installed: URL { directory.appendingPathComponent(ModelSpec.filename) }
+    let model: ModelSpec
+
+    init(directory: URL, model: ModelSpec = .twoB) {
+        self.directory = directory
+        self.model = model
+    }
+
+    var installed: URL { directory.appendingPathComponent(model.filename) }
     static let standard = ModelFiles(
         directory: URL.applicationSupportDirectory
             .appendingPathComponent("ClipBabel/Models", isDirectory: true))
@@ -44,8 +51,8 @@ struct ModelFiles: Sendable {
         return (attributes?[.size] as? NSNumber)?.int64Value ?? -1
     }
 
-    static func verify(_ file: URL) -> Bool {
-        guard byteCount(file) == ModelSpec.size,
+    static func verify(_ file: URL, model: ModelSpec = .twoB) -> Bool {
+        guard byteCount(file) == model.size,
             (try? file.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true,
             let stream = try? FileHandle(forReadingFrom: file)
         else { return false }
@@ -57,7 +64,7 @@ struct ModelFiles: Sendable {
                 digest.update(data: data)
             }
         } catch { return false }
-        return digest.finalize().hex == ModelSpec.sha256
+        return digest.finalize().hex == model.sha256
     }
 
     // The verified partial and final paths are in the same directory.

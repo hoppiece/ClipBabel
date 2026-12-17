@@ -60,6 +60,11 @@ enum InputGate {
         return text.index(text.startIndex, offsetBy: limit + 1, limitedBy: text.endIndex) == nil
     }
 
+    static func canReplace(_ text: String, range: NSRange, with replacement: String, limit: Int) -> Bool {
+        guard accepts(replacement, limit: limit), let selection = Range(range, in: text) else { return false }
+        if replacement.isEmpty { return true }
+        return accepts(text.replacingCharacters(in: selection, with: replacement), limit: limit)
+    }
 }
 
 @MainActor enum LocalClipboard {
@@ -100,13 +105,18 @@ enum ClipboardInput: Sendable {
     }
 }
 
-// Both presentations follow one clipboard revision. A new copy supersedes
-// work in flight, including a read that hasn't finished decoding its text.
+// The window follows the clipboard until the first edit. The panel can then
+// continue to translate new copies without overwriting the in-memory draft.
 @MainActor final class TranslationHub: ObservableObject {
     enum Trigger { case watch, open, refresh }
     let prefs: Preferences
     let board: NSPasteboard
     let clip: Workspace
+    let draft: Workspace
+    @Published private(set) var showingDraft = false
+    var windowState: Workspace { showingDraft ? draft : clip }
+    var activity: ((Bool) -> Void)?
+    private let worker = Worker()
     @Published private(set) var reading = false
     @Published private(set) var message: UIKey?
     private var watcher: Timer?
@@ -120,10 +130,48 @@ enum ClipboardInput: Sendable {
     init(prefs: Preferences, board: NSPasteboard, modelURL: URL) {
         self.prefs = prefs
         self.board = board
-        clip = Workspace(prefs: prefs, worker: Worker(modelURL: modelURL))
+        clip = Workspace(prefs: prefs, worker: worker, modelURL: modelURL)
+        draft = Workspace(prefs: prefs, worker: worker, modelURL: modelURL)
+        for state in [clip, draft] {
+            state.activity = { [weak self] _ in
+                guard let self else { return }
+                activity?(clip.busy || draft.busy)
+            }
+        }
         prefs.onWatch = { [weak self] enabled in self?.watch(enabled) }
         prefs.onLimit = { [weak self] in self?.limitChanged() }
         watch(prefs.onCopy)
+    }
+
+    func edit(_ text: String) {
+        if !showingDraft {
+            draft.clear()
+            draft.target = clip.target
+            showingDraft = true
+        }
+        draft.edit(text)
+    }
+
+    func showClipboard() { showingDraft = false }
+
+    func showDraft() {
+        if draft.hasText { showingDraft = true }
+    }
+
+    func clearWindow() {
+        if showingDraft {
+            draft.clear()
+        } else {
+            clear()
+        }
+    }
+
+    func switchModel(to url: URL) {
+        let previous = clip.modelURL
+        guard previous != url else { return }
+        windowState.switchModel(to: url)
+        (showingDraft ? clip : draft).switchModel(to: url)
+        Task { await worker.unload(previous) }
     }
 
     private func watch(_ enabled: Bool) {
@@ -157,6 +205,11 @@ enum ClipboardInput: Sendable {
 
     private func limitChanged() {
         cancelRead()
+        if !InputGate.accepts(draft.source, limit: prefs.limit) || draft.error == .tooLong
+            || draft.error == .tooLongMax
+        {
+            draft.translate()
+        }
         if limitExceeded {
             message = nil
             revision = nil
@@ -206,7 +259,9 @@ enum ClipboardInput: Sendable {
                 return
             }
             switch value {
-            case .text(let text): self.clip.accept(text)
+            case .text(let text):
+                if !draft.hasText { showClipboard() }
+                clip.accept(text)
             case .tooLarge: self.message = self.prefs.limitNote
             case .unsupported: self.message = .unsupported
             case .concealed: self.message = .concealed
@@ -226,6 +281,7 @@ enum ClipboardInput: Sendable {
     func shutDown() async {
         watch(false)
         clear()
-        await clip.worker.shutDown()
+        draft.clear()
+        await worker.shutDown()
     }
 }

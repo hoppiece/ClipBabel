@@ -16,7 +16,7 @@ enum Main {
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private let prefs = Preferences()
     private var ui: InterfaceStrings { prefs.ui }
-    private let model = ModelStore()
+    private let library = ModelLibrary()
     private var hub: TranslationHub!
     private let popover = NSPopover()
     private var settingsWindow: NSWindow?
@@ -40,15 +40,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         window.tabbingMode = .disallowed
         window.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary]
         let setup = Setup(
-            model: model, prefs: prefs, settings: { [weak self] in self?.showSettings() },
+            model: library.standard, prefs: prefs, settings: { [weak self] in self?.showSettings() },
             quit: { NSApp.terminate(nil) })
         let setupHost = NSHostingView(rootView: setup)
         setupHost.sizingOptions = []
         window.contentView = setupHost
         window.contentMinSize = .init(width: 500, height: 310)
-        model.didBecomeReady = { [weak self] in self?.startTranslation() }
-        model.checkInstallation()
-        if model.phase == .verifying {
+        library.didSelect = { [weak self] url in
+            guard let self else { return }
+            if let hub { hub.switchModel(to: url) } else { startTranslation(modelURL: url) }
+        }
+        library.start()
+        if library.standard.phase == .verifying {
             // Use the translation window size immediately on a normal relaunch.
             window.setContentSize(.init(width: 620, height: 530))
         }
@@ -58,10 +61,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     // The clipboard reader and model worker are created only after consent and verification.
-    private func startTranslation() {
-        guard model.ready, hub == nil else { return }
-        hub = TranslationHub(prefs: prefs, board: .general, modelURL: model.files.installed)
-        hub.clip.activity = { [weak self] in self?.animation?.setBusy($0) }
+    private func startTranslation(modelURL: URL) {
+        hub = TranslationHub(prefs: prefs, board: .general, modelURL: modelURL)
+        hub.activity = { [weak self] in self?.animation?.setBusy($0) }
         let root = TranslationWindow(hub: hub, settings: { [weak self] in self?.showSettings() })
         let size = window.contentLayoutRect.size
         if size.height < 375 {
@@ -69,6 +71,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             window.center()
         }
         window.contentView = NSHostingView(rootView: root)
+        window.contentView?.layoutSubtreeIfNeeded()
+        window.makeFirstResponder(window.initialFirstResponder)
         window.contentMinSize = .init(width: 480, height: 375)
     }
 
@@ -93,13 +97,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         popover.performClose(nil)
         if settingsWindow == nil {
             let panel = NSWindow(
-                contentRect: .init(x: 0, y: 0, width: 436, height: 354),
+                contentRect: .init(x: 0, y: 0, width: 436, height: library.ready ? 500 : 354),
                 styleMask: [.titled, .closable], backing: .buffered, defer: false)
             panel.title = ui[.settings]
             panel.isReleasedWhenClosed = false
             panel.isRestorable = false
             panel.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary]
-            panel.contentView = NSHostingView(rootView: SettingsPane(prefs: prefs))
+            panel.contentView = NSHostingView(rootView: SettingsPane(library: library, prefs: prefs))
             panel.center()
             settingsWindow = panel
         }
@@ -145,8 +149,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        library.experimental.cancel()
         guard let hub else {
-            model.cancel()
+            library.standard.cancel()
             return .terminateNow
         }
         // Metal must release the loaded weights before the C++ runtime tears down its devices.
@@ -195,7 +200,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         app.addItem(withTitle: ui[.hide], action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
         app.addItem(withTitle: ui[.quit], action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         let edit = submenu(ui[.edit])
+        edit.addItem(withTitle: ui[.undo], action: NSSelectorFromString("undo:"), keyEquivalent: "z")
+        edit.addItem(withTitle: ui[.redo], action: NSSelectorFromString("redo:"), keyEquivalent: "Z")
+        edit.addItem(.separator())
+        edit.addItem(withTitle: ui[.cut], action: #selector(NSText.cut(_:)), keyEquivalent: "x")
         edit.addItem(withTitle: ui[.copy], action: #selector(NSText.copy(_:)), keyEquivalent: "c")
+        edit.addItem(withTitle: ui[.paste], action: #selector(NSText.paste(_:)), keyEquivalent: "v")
         edit.addItem(withTitle: ui[.selectAll], action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
         let windowMenu = submenu(ui[.window])
         windowMenu.addItem(

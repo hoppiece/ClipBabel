@@ -2,6 +2,7 @@ import AppKit
 import SwiftUI
 
 struct SettingsPane: View {
+    @ObservedObject var library: ModelLibrary
     @ObservedObject var prefs: Preferences
     private var ui: InterfaceStrings { prefs.ui }
 
@@ -26,9 +27,90 @@ struct SettingsPane: View {
                 Text(ui[prefs.onCopy ? .copyNote : .clipboardNote])
                     .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
+            if library.ready {
+                ModelOptions(library: library, extra: library.experimental, ui: ui)
+            }
         }
         .formStyle(.grouped).toggleStyle(.switch)
-        .frame(width: 436, height: 354)
+        .frame(width: 436, height: library.ready ? 500 : 354)
+        .environment(\.locale, ui.locale)
+    }
+}
+
+private struct ModelOptions: View {
+    @ObservedObject var library: ModelLibrary
+    @ObservedObject var extra: ModelStore
+    let ui: InterfaceStrings
+    @State private var confirming = false
+
+    var body: some View {
+        Section(ui[.models]) {
+            if extra.ready {
+                Picker(ui[.activeModel], selection: Binding(get: { library.selected }, set: library.select)) {
+                    Text("2B").tag(ModelSpec.twoB)
+                    Text(ui[.experimental]).tag(ModelSpec.eightB)
+                }
+            } else {
+                LabeledContent(ui[.activeModel], value: "2B")
+                switch extra.phase {
+                case .downloading:
+                    HStack {
+                        Text("8B")
+                        ProgressView(value: extra.progress)
+                        Text(extra.progress, format: .percent.precision(.fractionLength(0))).monospacedDigit()
+                        Button(ui[.cancel], action: extra.cancel)
+                    }
+                case .verifying:
+                    HStack {
+                        ProgressView().controlSize(.small)
+                        Text("8B · " + ui[.verifying])
+                    }
+                default:
+                    HStack {
+                        Text(ui[.experimental])
+                        Text("5.28 GB").foregroundStyle(.secondary)
+                        Spacer()
+                        Button(ui[.addModel]) { confirming = true }
+                    }
+                    if case .failed(let key) = extra.phase {
+                        Text(ui[key]).foregroundStyle(.red).font(.callout)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+            }
+        }
+        .onAppear { extra.checkInstallation() }
+        .sheet(isPresented: $confirming) {
+            ModelConfirmation(model: extra, ui: ui) { confirming = false }
+        }
+    }
+}
+
+struct ModelConfirmation: View {
+    @ObservedObject var model: ModelStore
+    let ui: InterfaceStrings
+    let close: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("PLaMo 3 Translate " + ui[.experimental]).font(.title2.bold())
+            Text(ui[.modelNote]).fixedSize(horizontal: false, vertical: true)
+            Link(ui[.licenseTitle] + " ↗", destination: ui.modelLicenseURL)
+            Toggle(ui[.acceptLicense], isOn: $model.agreed).toggleStyle(.checkbox)
+            HStack {
+                Spacer()
+                Button(ui[.cancel]) {
+                    model.agreed = false
+                    close()
+                }.keyboardShortcut(.cancelAction)
+                Button(ui[.download]) {
+                    model.download()
+                    close()
+                }
+                .keyboardShortcut(.defaultAction).disabled(!model.canDownload)
+            }
+        }
+        .padding(24).frame(width: 418)
         .environment(\.locale, ui.locale)
     }
 }
@@ -162,6 +244,7 @@ private struct QuickContent: View {
             Divider()
             HStack {
                 Button {
+                    if valid { hub.showClipboard() }
                     show()
                 } label: {
                     Label(valid ? ui[.openWindow] : ui[.showWindow], systemImage: "macwindow")

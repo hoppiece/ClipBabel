@@ -1,7 +1,7 @@
 import AppKit
 
 extension TranslationTests {
-    @MainActor static func checkClipboard(file: URL) async throws {
+    @MainActor static func checkClipboard(file: URL, eightB: URL?) async throws {
         let board = NSPasteboard.withUniqueName()
         let suite = "clipboard." + UUID().uuidString
         let defaults = UserDefaults(suiteName: suite)!
@@ -82,7 +82,47 @@ extension TranslationTests {
         hub.read(.open)
         try await waitForResult()
         precondition(hub.clip.output.contains("金曜") && translations == 5)
-        await hub.shutDown()
         print("Concealed, transient, oversized and manual clipboard handling PASS")
+
+        hub.clear()
+        prefs.onCopy = false
+        hub.edit("Please send the report on Friday.")
+        hub.edit("月曜日に会いましょう。")
+        for _ in 0..<1500 where hub.draft.output.isEmpty || hub.draft.busy {
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        precondition(hub.draft.output.contains("Monday") && hub.windowState === hub.draft)
+        prefs.onCopy = true
+        copy("Please send the report on Friday.")
+        hub.poll()
+        try await waitForResult()
+        precondition(hub.clip.output.contains("金曜") && hub.windowState.output.contains("Monday"))
+        hub.showClipboard()
+        precondition(hub.windowState === hub.clip)
+        hub.showDraft()
+        precondition(hub.windowState.source == "月曜日に会いましょう。")
+        print("Debounced input, clipboard isolation and draft recovery PASS")
+
+        if let eightB {
+            for url in [eightB, file] {
+                hub.switchModel(to: url)
+                for _ in 0..<3000 where hub.draft.busy || hub.clip.busy {
+                    try await Task.sleep(for: .milliseconds(20))
+                }
+                precondition(hub.draft.modelURL == url && hub.clip.modelURL == url)
+                precondition(!hub.draft.busy && !hub.clip.busy)
+                precondition(hub.draft.output.contains("Monday") && hub.clip.output.contains("金曜"))
+                print("Re-translated draft and clipboard with", url.lastPathComponent, "PASS")
+            }
+        }
+        hub.edit(" ")
+        precondition(hub.draft.output.isEmpty && !hub.draft.canTranslate)
+        hub.edit("Do not translate this after clearing.")
+        hub.clearWindow()
+        try await Task.sleep(for: .milliseconds(750))
+        precondition(!hub.windowState.hasText && !hub.draft.busy && hub.draft.output.isEmpty)
+        print("Clearing input cancels pending translation PASS")
+        try await checkEditor(hub)
+        await hub.shutDown()
     }
 }
