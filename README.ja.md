@@ -32,7 +32,15 @@ Clip Babel は、Mac 上で日本語と英語を翻訳するアプリです。�
    shasum -a 256 -c ClipBabel-macOS-arm64.zip.sha256
    ```
 
-3. ZIP をダブルクリックして展開し、**Clip Babel.app** を「アプリケーション」に移して開きます。
+3. v1.0.1 以降は [GitHub CLI](https://cli.github.com/manual/gh_attestation_verify) で、指定したタグの ZIP が Clip Babel の GitHub Actions ワークフローで作成されたことも確認できます。`v1.0.1` をダウンロードしたリリースのタグに置き換えてください。
+
+   ```sh
+   gh attestation verify ClipBabel-macOS-arm64.zip --repo hoppiece/ClipBabel \
+     --signer-workflow hoppiece/ClipBabel/.github/workflows/ci.yml \
+     --source-ref refs/tags/v1.0.1
+   ```
+
+4. ZIP をダブルクリックして展開し、**Clip Babel.app** を「アプリケーション」に移して開きます。
 
 配布版はアドホック署名で、Apple の公証を受けていません。開発元を確認できないという警告が出た場合は、配布元を信頼できる場合に限り、[Apple の案内](https://support.apple.com/ja-jp/102445)に沿って「システム設定」→「プライバシーとセキュリティ」→「このまま開く」を選びます。
 

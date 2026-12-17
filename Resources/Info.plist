@@ -5,8 +5,8 @@
     <key>CFBundleName</key><string>Clip Babel</string>
     <key>CFBundleDisplayName</key><string>Clip Babel</string>
     <key>CFBundleIdentifier</key><string>org.clipbabel.ClipBabel</string>
-    <key>CFBundleVersion</key><string>2</string>
-    <key>CFBundleShortVersionString</key><string>1.0.0</string>
+    <key>CFBundleVersion</key><string>3</string>
+    <key>CFBundleShortVersionString</key><string>1.0.1</string>
     <key>CFBundleExecutable</key><string>Clip Babel</string>
     <key>CFBundleIconFile</key><string>ClipBabel.icns</string>
     <key>CFBundlePackageType</key><string>APPL</string>
