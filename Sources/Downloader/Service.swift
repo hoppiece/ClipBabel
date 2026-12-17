@@ -103,7 +103,8 @@ private final class Transfer: NSObject, ModelDownload, URLSessionDataDelegate, @
         let length = response.expectedContentLength
         let range = http.value(forHTTPHeaderField: "Content-Range")
         switch http.statusCode {
-        case 206 where bytes > 0 && range == "bytes \(bytes)-\(expectedSize - 1)/\(expectedSize)"
+        case 206
+        where bytes > 0 && range == "bytes \(bytes)-\(expectedSize - 1)/\(expectedSize)"
             && (length == -1 || length == expectedSize - bytes):
             break
         case 200 where range == nil && (length == -1 || length == expectedSize):

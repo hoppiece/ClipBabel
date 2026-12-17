@@ -73,9 +73,10 @@ struct SetupTests {
         service.remoteObjectInterface = NSXPCInterface(with: ModelDownload.self)
         service.resume()
         let result: TransferResult = await withCheckedContinuation { reply in
-            let remote = service.remoteObjectProxyWithErrorHandler { _ in
-                reply.resume(returning: .networkError)
-            } as! ModelDownload
+            let remote =
+                service.remoteObjectProxyWithErrorHandler { _ in
+                    reply.resume(returning: .networkError)
+                } as! ModelDownload
             remote.fetch(modelID: ModelSpec.twoB.rawValue, to: readOnly) { reply.resume(returning: $0) }
         }
         service.invalidate()
@@ -100,7 +101,8 @@ struct SetupTests {
         store.download()
         await wait(store)
         check(
-            store.phase == .failed(.downloadError) && ModelFiles.byteCount(files.partial) == ModelSpec.twoB.size / 2,
+            store.phase == .failed(.downloadError)
+                && ModelFiles.byteCount(files.partial) == ModelSpec.twoB.size / 2,
             "Preserve Range across a redirect and keep a truncated response for retry")
         let resumed = ModelLibrary(directory: directory, defaults: defaults)
         let obsolete = directory.appendingPathComponent(String(repeating: "0", count: 64) + ".partial")
@@ -113,7 +115,8 @@ struct SetupTests {
             "Remove obsolete model partials while keeping current and unrelated files")
         resumed.standard.download()
         check(
-            resumed.standard.phase == .consent && ModelFiles.byteCount(files.partial) == ModelSpec.twoB.size / 2,
+            resumed.standard.phase == .consent
+                && ModelFiles.byteCount(files.partial) == ModelSpec.twoB.size / 2,
             "A partial survives relaunch without granting consent")
         resumed.standard.agreed = true
         resumed.standard.download()
