@@ -11,14 +11,42 @@ enum TranslationTests {
         }
         guard (2...3).contains(CommandLine.arguments.count) else { throw TranslationError.load }
         let file = URL(fileURLWithPath: CommandLine.arguments[1])
-        guard ModelFiles.verify(file) else { throw TranslationError.load }
+        guard await ModelVerifier.shared.verify(file, model: .twoB) else { throw TranslationError.load }
         let eightB = CommandLine.arguments.dropFirst(2).first.flatMap {
             $0.isEmpty ? nil : URL(fileURLWithPath: $0)
         }
-        if let eightB, !ModelFiles.verify(eightB, model: .eightB) { throw TranslationError.load }
+        if let eightB, !(await ModelVerifier.shared.verify(eightB, model: .eightB)) {
+            throw TranslationError.load
+        }
         try check(Translator(file: file))
+        try await checkCancellation(file: file)
         try await checkClipboard(file: file, eightB: eightB)
         print("PASS")
+    }
+
+    private static func checkCancellation(file: URL) async throws {
+        let worker = Worker()
+        let sample = "Please check the attached file."
+        let first = try await worker.run(sample, .japanese, modelURL: file) { _ in }
+        let job = Task {
+            let text = "We will meet on Friday to discuss the plans for next year.\nPlease bring your notes."
+            return try await worker.run(text, .japanese, modelURL: file, forceSegments: true) { progress in
+                // Cancel on streamed text or at the next segment, even on a fast GPU.
+                if !progress.text.isEmpty { withUnsafeCurrentTask { $0?.cancel() } }
+            }
+        }
+        do {
+            _ = try await job.value
+            throw TranslationError.inference
+        } catch is CancellationError {}
+        let next = try await worker.run(sample, .japanese, modelURL: file) { _ in }
+        guard next.text == first.text, next.historyCount == 0 else { throw TranslationError.inference }
+        await worker.shutDown()
+        do {
+            _ = try await worker.run(sample, .japanese, modelURL: file) { _ in }
+            throw TranslationError.inference
+        } catch is CancellationError {}
+        print("Worker cancellation, context reuse and shutdown PASS")
     }
 
     private static func check(_ engine: Translator) throws {

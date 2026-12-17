@@ -18,10 +18,13 @@ enum TranslationError: Error, LocalizedError {
     var errorDescription: String? { InterfaceStrings.forLanguage(.system)[key] }
 }
 
-// One loaded model per worker. Each document owns its context and pair history.
+// One context per loaded model. Only explicit pairs carry history between segments.
 final class Translator {
     private let model: OpaquePointer
     private let vocab: OpaquePointer
+    private let ctx: OpaquePointer
+    private let batch: OpaquePointer
+    private let sampler: UnsafeMutablePointer<llama_sampler>
     private let contextSize = 8192
     private let batchSize = 512
 
@@ -40,11 +43,37 @@ final class Translator {
             llama_model_free(loaded)
             throw TranslationError.load
         }
+        var params = llama_context_default_params()
+        params.n_ctx = UInt32(contextSize)
+        params.n_batch = UInt32(batchSize)
+        params.n_ubatch = UInt32(batchSize)
+        params.n_seq_max = 1
+        guard let context = llama_init_from_model(loaded, params) else {
+            llama_model_free(loaded)
+            throw TranslationError.context
+        }
+        guard let tokens = llama_batch_ext_init(context) else {
+            llama_free(context)
+            llama_model_free(loaded)
+            throw TranslationError.context
+        }
+        guard let greedy = llama_sampler_init_greedy() else {
+            llama_batch_ext_free(tokens)
+            llama_free(context)
+            llama_model_free(loaded)
+            throw TranslationError.context
+        }
         model = loaded
         vocab = vocabulary
+        ctx = context
+        batch = tokens
+        sampler = greedy
     }
 
     deinit {
+        llama_sampler_free(sampler)
+        llama_batch_ext_free(batch)
+        llama_free(ctx)
         llama_model_free(model)
     }
 
@@ -118,17 +147,6 @@ final class Translator {
                 outputTokens: outputCount + count, seconds: decodeTime + elapsed, historyCount: lastPairs)
         }
         update(progress(1))
-        var params = llama_context_default_params()
-        params.n_ctx = UInt32(contextSize)
-        params.n_batch = UInt32(batchSize)
-        params.n_ubatch = UInt32(batchSize)
-        params.n_seq_max = 1
-        guard let ctx = llama_init_from_model(model, params) else { throw TranslationError.context }
-        defer { llama_free(ctx) }
-        guard let batch = llama_batch_ext_init(ctx) else { throw TranslationError.context }
-        defer { llama_batch_ext_free(batch) }
-        guard let sampler = llama_sampler_init_greedy() else { throw TranslationError.context }
-        defer { llama_sampler_free(sampler) }
         var pos: Int32 = 0
         func process(_ tokens: ArraySlice<llama_token>) throws {
             try Task.checkCancellation()
@@ -153,11 +171,14 @@ final class Translator {
             let request = try prompt(
                 segment, target: target, segmented: segmented, history: history, reserve: reserve)
             lastPairs = request.pairs
-            if idx > 0 {
+            if idx > 0 { update(progress(idx + 1)) }
+            pos = 0
+            defer {
+                // Cancellation can skip sampling, which normally waits for the last decode.
+                llama_synchronize(ctx)
                 llama_memory_clear(llama_get_memory(ctx), true)
                 llama_sampler_reset(sampler)
-                pos = 0
-                update(progress(idx + 1))
+                llama_batch_ext_clear(batch)
             }
             for start in stride(from: 0, to: request.tokens.count, by: batchSize) {
                 try process(request.tokens[start..<min(request.tokens.count, start + batchSize)])
@@ -219,6 +240,9 @@ final class Translator {
 }
 
 actor Worker {
+    private let queue = DispatchSerialQueue(label: "org.clipbabel.inference", qos: .userInitiated)
+    nonisolated var unownedExecutor: UnownedSerialExecutor { queue.asUnownedSerialExecutor() }
+
     private var loadedURL: URL?
     private var translator: Translator?
     private var stopped = false
