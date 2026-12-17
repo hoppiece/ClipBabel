@@ -17,7 +17,7 @@
 "activeModel" = "Translation Model";
 "experimental" = "8B (Experimental)";
 "addModel" = "Add…";
-"modelNote" = "Download 8B (5.28 GB) from PFN. We recommend at least 16 GB of memory. Once installed, you can switch between 2B and 8B in Settings.";
+"modelNote" = "Download 8B (%@) from PFN. We recommend at least 16 GB of memory. Once installed, you can switch between 2B and 8B in Settings.";
 "typeHere" = "Type or paste text to translate";
 "translate" = "Translate";
 "draft" = "Back to Draft";
@@ -110,5 +110,5 @@
 "quitShort" = "Quit";
 "setupRequired" = "Open Clip Babel to set up the translation model.";
 "storageError" = "Couldn’t save the model. Check available disk space.";
-"downloadError" = "Download failed. Check your connection and disk space, then try again.";
+"downloadError" = "Download failed. Check your connection, then try again.";
 "integrityError" = "Model verification failed. Download it again.";

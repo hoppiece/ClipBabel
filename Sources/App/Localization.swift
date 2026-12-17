@@ -63,6 +63,10 @@ struct InterfaceStrings {
         String(format: self[key], locale: locale, arguments: [value])
     }
 
+    func modelSize(_ model: ModelSpec) -> String {
+        model.size.formatted(.byteCount(style: .file).locale(locale))
+    }
+
     func shortcut(_ key: UIKey, _ binding: String) -> String {
         self[key] + "  " + binding
     }

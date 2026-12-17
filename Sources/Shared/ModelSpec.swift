@@ -48,7 +48,11 @@ enum ModelSpec: Int, CaseIterable, Sendable {
     }
 }
 
+@objc enum TransferResult: Int {
+    case networkError, storageError, success
+}
+
 @objc(ClipBabelModelDownload)
 protocol ModelDownload {
-    func fetch(modelID: Int, to file: FileHandle, reply: @escaping (Bool) -> Void)
+    func fetch(modelID: Int, to file: FileHandle, reply: @escaping (TransferResult) -> Void)
 }

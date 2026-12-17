@@ -45,7 +45,6 @@ final class ModelStore: ObservableObject {
     private var generation = UUID()
     private var connection: NSXPCConnection?
     private var file: FileHandle?
-    private var temporaryURL: URL?
     private var monitor: Task<Void, Never>?
     private var verifier: Task<Bool, Never>?
 
@@ -71,27 +70,32 @@ final class ModelStore: ObservableObject {
         progress = 0
         phase = .downloading
         do {
-            let (path, handle) = try files.prepare()
-            temporaryURL = path
+            let (handle, offset) = try files.prepare()
             file = handle
+            let path = files.partial
+            let size = files.model.size
+            progress = Double(offset) / Double(size)
+            if offset == size {
+                verify(path, installing: true)
+                return
+            }
             let service = NSXPCConnection(serviceName: ModelSpec.service)
             connection = service
             service.remoteObjectInterface = NSXPCInterface(with: ModelDownload.self)
             let failed: @Sendable () -> Void = { [weak self] in
-                Task { @MainActor in self?.completed(id, success: false) }
+                Task { @MainActor in self?.completed(id, .networkError) }
             }
             service.invalidationHandler = failed
             service.interruptionHandler = failed
             service.resume()
             guard let remote = service.remoteObjectProxyWithErrorHandler({ _ in failed() }) as? ModelDownload
             else {
-                completed(id, success: false)
+                completed(id, .networkError)
                 return
             }
-            remote.fetch(modelID: files.model.rawValue, to: handle) { [weak self] ok in
-                Task { @MainActor in self?.completed(id, success: ok) }
+            remote.fetch(modelID: files.model.rawValue, to: handle) { [weak self] result in
+                Task { @MainActor in self?.completed(id, result) }
             }
-            let size = files.model.size
             monitor = Task { [weak self] in
                 while !Task.isCancelled, self?.generation == id {
                     let bytes = max(0, ModelFiles.byteCount(path))
@@ -102,14 +106,14 @@ final class ModelStore: ObservableObject {
         } catch { fail(.storageError) }
     }
 
-    private func completed(_ id: UUID, success: Bool) {
+    private func completed(_ id: UUID, _ result: TransferResult) {
         guard generation == id, phase == .downloading else { return }
         disconnect()
-        guard success, let url = temporaryURL else {
-            fail(.downloadError)
-            return
+        switch result {
+        case .success: verify(files.partial, installing: true)
+        case .storageError: fail(.storageError)
+        case .networkError: fail(.downloadError)
         }
-        verify(url, installing: true)
     }
 
     private func verify(_ url: URL, installing: Bool) {
@@ -137,7 +141,7 @@ final class ModelStore: ObservableObject {
                     fail(.storageError)
                     return
                 }
-                temporaryURL = nil
+                closeFile()
                 defaults.set(receipt, forKey: receiptKey)
             }
             phase = .ready
@@ -152,28 +156,39 @@ final class ModelStore: ObservableObject {
         connection?.interruptionHandler = nil
         connection?.invalidate()
         connection = nil
+    }
+
+    // Keep the exclusive lock through verification and installation.
+    private func closeFile() {
         try? file?.close()
         file = nil
     }
 
-    private func reset() {
+    private func reset(discard: Bool = false) {
         generation = UUID()
         verifier?.cancel()
         verifier = nil
         disconnect()
-        if let temporaryURL { try? FileManager.default.removeItem(at: temporaryURL) }
-        temporaryURL = nil
+        if discard, file != nil { try? FileManager.default.removeItem(at: files.partial) }
+        closeFile()
         progress = 0
     }
 
     private func fail(_ error: UIKey) {
-        reset()
+        reset(discard: error == .integrityError)
         phase = .failed(error)
+    }
+
+    func suspend() {
+        guard !ready else { return }
+        reset()
+        agreed = false
+        phase = .consent
     }
 
     func cancel() {
         guard !ready else { return }
-        reset()
+        reset(discard: true)
         agreed = false
         phase = .consent
     }
