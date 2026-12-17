@@ -65,6 +65,8 @@ You’ll need Xcode Command Line Tools with the macOS 15.4 SDK or later and abou
 1. Choose **Translate on Copy** if you want every new text selection you copy to be translated in the background. This option is off by default.
 2. Open the [PLaMo Community License](https://plamo.preferredai.jp/info/plamo-community-license-en) in your browser. If you agree, select the agreement checkbox and click **Download**. Clip Babel downloads the 2B model from PFN on Hugging Face and verifies it.
 
+After losing your connection or quitting the app, retry the download. It resumes where you left off if the server supports it. Clicking **Cancel** during download discards the partial file.
+
 ## Type in the window
 
 Type in **Source** or paste with ⌘V. Press Return to insert a new line. Click **Translate** when you’re ready. As you edit, the previous translation stays dimmed until the new translation starts to appear.
