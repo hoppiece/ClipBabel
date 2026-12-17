@@ -32,12 +32,12 @@ Both models use Q4_K_M quantization. Installing 8B keeps 2B on disk. Clip Babel 
    shasum -a 256 -c ClipBabel-macOS-arm64.zip.sha256
    ```
 
-3. For v1.0.1 and later, you can also check the ZIP’s build provenance with [GitHub CLI](https://cli.github.com/manual/gh_attestation_verify). This verifies that Clip Babel’s GitHub Actions workflow produced the ZIP for the specified tag. If you haven’t signed in to GitHub CLI, run `gh auth login` first. Replace `v1.0.1` with the tag of your download.
+3. For v1.0.1 and later, you can also check the ZIP’s build provenance with [GitHub CLI](https://cli.github.com/manual/gh_attestation_verify). This verifies that Clip Babel’s GitHub Actions workflow produced the ZIP for the specified tag. If you haven’t signed in to GitHub CLI, run `gh auth login` first. Replace `v1.0.2` with the tag of your download.
 
    ```sh
    gh attestation verify ClipBabel-macOS-arm64.zip --repo hoppiece/ClipBabel \
      --signer-workflow hoppiece/ClipBabel/.github/workflows/ci.yml \
-     --source-ref refs/tags/v1.0.1
+     --source-ref refs/tags/v1.0.2
    ```
 
 4. Double-click the ZIP, move **Clip Babel.app** to Applications and open it.
@@ -107,7 +107,7 @@ If 8B fails verification, you can keep using 2B and retry the 8B download in Set
 
 - Copy plain text. Images, files, and items marked confidential or temporary are skipped. If you copied text before enabling **Translate on Copy**, use the reload button.
 - The default **Character Limit** is 30,000. Change it in Settings up to 50,000 or copy a shorter passage. Clipboard text over 2 MiB is skipped regardless of the character limit.
-- The first translation may take a moment while the model loads. Press **Esc** to stop a translation in progress.
+- Clip Babel unloads the model after 60 seconds of inactivity or when macOS reports memory pressure. The next translation may take a moment while the model reloads. Press **Esc** to stop a translation in progress.
 
 ## Update
 
