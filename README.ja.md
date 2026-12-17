@@ -15,7 +15,7 @@
 - **完全ローカル動作**: Apple シリコン上で `llama.cpp` と [PLaMo 3 Translate](https://huggingface.co/pfnet/plamo-3-translate-2b-GGUF)（`Q4_K_M`）を実行します。モデル取得後はオフラインで動作します。
 - **本体にネットワーク権限なし**: アプリ本体は App Sandbox を有効にし、`com.apple.security.network.client` 権限を持っていません。モデルのダウンロードは別の XPC サービスに分離されており、モデル ID と書き込み専用ファイルハンドルのみを受け取るため、クリップボードや原文は渡されません。ダウンロード後のファイルは本体側で SHA-256 を検証します。
 - **履歴を保存しない**: 原文・訳文はメモリ上にのみ保持し、ディスクには保存しません。機密・一時データ指定（`ConcealedType` / `TransientType`）のクリップボード項目は読み込みをスキップします。
-- **待機時はモデルを解放**: 60 秒間使われない場合や macOS のメモリ逼迫通知を受けると、モデルをメモリから解放します。
+- **モデルの再利用**: 初回の翻訳で読み込んだモデルをメモリに保持します。モデルを切り替えたとき、アプリを終了したとき、または macOS からメモリ逼迫の通知を受けたときに解放します。
 
 ## インストール
 
@@ -35,12 +35,12 @@ cd ~/Downloads
 shasum -a 256 -c ClipBabel-macOS-arm64.zip.sha256
 ```
 
-[GitHub CLI](https://cli.github.com/manual/gh_attestation_verify)（要 `gh auth login`）でビルド証明も確認できます。`v1.0.4` は対象のタグに置き換えてください。
+[GitHub CLI](https://cli.github.com/manual/gh_attestation_verify)（要 `gh auth login`）でビルド証明も確認できます。`v1.0.5` は対象のタグに置き換えてください。
 
 ```sh
 gh attestation verify ClipBabel-macOS-arm64.zip --repo hoppiece/ClipBabel \
   --signer-workflow hoppiece/ClipBabel/.github/workflows/ci.yml \
-  --source-ref refs/tags/v1.0.4
+  --source-ref refs/tags/v1.0.5
 ```
 
 </details>
