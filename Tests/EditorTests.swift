@@ -51,7 +51,14 @@ extension TranslationTests {
         precondition(enabled())
         window.active = false
         try await Task.sleep(for: .milliseconds(100))
-        precondition(!enabled() && !window.performKeyEquivalent(with: key))
+        precondition(!enabled())
+        _ = menu.performKeyEquivalent(with: key)
+        precondition(!hub.draft.busy)
+        precondition(!window.performKeyEquivalent(with: key) && !hub.draft.busy)
+        precondition(hub.canSubmit)
+        hub.submit()
+        precondition(hub.draft.busy)
+        hub.draft.resetResult()
         window.active = true
         try await Task.sleep(for: .milliseconds(100))
         precondition(enabled() && window.performKeyEquivalent(with: key) && hub.draft.busy)
@@ -60,6 +67,8 @@ extension TranslationTests {
         input.setMarkedText("は", selectedRange: NSRange(location: 1, length: 0), replacementRange: none)
         try await Task.sleep(for: .milliseconds(100))
         precondition(!enabled() && !window.performKeyEquivalent(with: key))
+        precondition(!hub.canSubmit)
+        hub.submit()
         precondition(!hub.windowState.busy)
         input.insertText("", replacementRange: none)
         try await Task.sleep(for: .milliseconds(100))
@@ -100,7 +109,7 @@ extension TranslationTests {
         hub.draft.activity = { if $0 { starts += 1 } }
         precondition(enabled() && menu.performKeyEquivalent(with: key))
         precondition(hub.draft.busy && !enabled())
-        hub.submit(nil)
+        hub.submit()
         precondition(starts == 1)
         hub.clearWindow()
         print("Command-Return dispatch, menu validation and IME isolation PASS")

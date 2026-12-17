@@ -510,8 +510,10 @@ private struct WindowContent: View {
                 if state.busy {
                     Button(ui[.stop]) { state.resetResult() }.keyboardShortcut(.cancelAction)
                 } else if state.output.isEmpty && state.error == nil {
-                    Button(ui[.translate]) { hub.submit(nil) }
-                        .keyboardShortcut(.return, modifiers: .command)
+                    Button(ui[.translate], action: hub.submit)
+                        .keyboardShortcut(
+                            hub.canSubmitCommand ? KeyboardShortcut(.return, modifiers: .command) : nil
+                        )
                         .buttonStyle(.borderedProminent).disabled(!hub.canSubmit)
                 } else {
                     Button {

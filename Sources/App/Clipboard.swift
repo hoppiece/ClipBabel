@@ -161,20 +161,25 @@ enum ClipboardInput: Sendable {
         watch(prefs.onCopy)
     }
 
-    var canSubmit: Bool {
-        input?.window?.isKeyWindow == true && input?.hasMarkedText() == false && windowState.canSubmit
-    }
+    // A floating window can receive a click even when keyboard focus is elsewhere.
+    var canSubmit: Bool { input?.hasMarkedText() != true && windowState.canSubmit }
+    var canSubmitCommand: Bool { input?.window?.isKeyWindow == true && canSubmit }
 
-    func validateMenuItem(_ menuItem: NSMenuItem) -> Bool { canSubmit }
-
-    @objc func submit(_ sender: Any?) {
+    func submit() {
         guard canSubmit else { return }
         windowState.translate()
     }
 
+    func validateMenuItem(_ menuItem: NSMenuItem) -> Bool { canSubmitCommand }
+
+    @objc private func submitFromMenu(_ sender: NSMenuItem) {
+        guard canSubmitCommand else { return }
+        submit()
+    }
+
     func addTranslateItem(to menu: NSMenu) {
         let item = menu.addItem(
-            withTitle: prefs.ui[.translate], action: #selector(submit(_:)), keyEquivalent: "\r")
+            withTitle: prefs.ui[.translate], action: #selector(submitFromMenu(_:)), keyEquivalent: "\r")
         item.keyEquivalentModifierMask = .command
         item.target = self
     }
