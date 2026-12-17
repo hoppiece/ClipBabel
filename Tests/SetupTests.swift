@@ -27,6 +27,9 @@ struct SetupTests {
                     == "https://plamo.preferredai.jp/info/plamo-community-license-\(language.rawValue)",
                 "PFN license link in " + ui.code)
             check(
+                ui.format(.modelNote, ui.modelSize(.eightB)).contains(ui.modelSize(.eightB))
+                    && ui.modelSize(.twoB) != ui.modelSize(.eightB), "Model sizes in " + ui.code)
+            check(
                 UIKey.allCases.allSatisfy { !ui[$0].isEmpty && ui[$0] != $0.rawValue },
                 "All labels present in " + ui.code)
         }
@@ -63,11 +66,81 @@ struct SetupTests {
             "Cancel clears consent and ignores late callbacks")
         let partials = try FileManager.default.contentsOfDirectory(atPath: directory.path)
         check(partials.isEmpty, "Partial file removed")
+        // A read-only descriptor fails on the first write without filling a real disk.
+        try Data().write(to: files.partial)
+        let readOnly = try FileHandle(forReadingFrom: files.partial)
+        let service = NSXPCConnection(serviceName: ModelSpec.service)
+        service.remoteObjectInterface = NSXPCInterface(with: ModelDownload.self)
+        service.resume()
+        let result: TransferResult = await withCheckedContinuation { reply in
+            let remote = service.remoteObjectProxyWithErrorHandler { _ in
+                reply.resume(returning: .networkError)
+            } as! ModelDownload
+            remote.fetch(modelID: ModelSpec.twoB.rawValue, to: readOnly) { reply.resume(returning: $0) }
+        }
+        service.invalidate()
+        try readOnly.close()
+        check(result == .storageError, "Report a failed write as a storage error")
+
+        try Data([42]).write(to: files.partial)
+        do {
+            _ = try files.prepare { _ in ModelSpec.twoB.size - 2 }
+            check(false, "Reject insufficient space")
+        } catch CocoaError.fileWriteOutOfSpace {
+            check(true, "Reject insufficient space")
+        }
+        let (handle, offset) = try files.prepare { _ in ModelSpec.twoB.size - 1 }
         store.agreed = true
         store.download()
+        check(
+            offset == 1 && store.phase == .failed(.downloadBusy) && store.canDownload,
+            "Budget remaining bytes and allow retry when a writer still holds the lock")
+        try handle.close()
+
+        store.download()
         await wait(store)
-        print("Transfer state", store.phase)
-        check(store.ready && ModelFiles.verify(files.installed), "Offline XPC transfer and verified install")
+        check(
+            store.phase == .failed(.downloadError) && ModelFiles.byteCount(files.partial) == ModelSpec.twoB.size / 2,
+            "Preserve Range across a redirect and keep a truncated response for retry")
+        let resumed = ModelLibrary(directory: directory, defaults: defaults)
+        let obsolete = directory.appendingPathComponent(String(repeating: "0", count: 64) + ".partial")
+        let unrelated = directory.appendingPathComponent("other.partial")
+        for url in [obsolete, unrelated, resumed.experimental.files.partial] { try Data([83]).write(to: url) }
+        resumed.start()
+        check(
+            ModelFiles.byteCount(obsolete) == -1 && ModelFiles.byteCount(unrelated) == 1
+                && ModelFiles.byteCount(resumed.experimental.files.partial) == 1,
+            "Remove obsolete model partials while keeping current and unrelated files")
+        resumed.standard.download()
+        check(
+            resumed.standard.phase == .consent && ModelFiles.byteCount(files.partial) == ModelSpec.twoB.size / 2,
+            "A partial survives relaunch without granting consent")
+        resumed.standard.agreed = true
+        resumed.standard.download()
+        check(resumed.standard.progress == 0.5, "Resume from local byte count")
+        await wait(resumed.standard)
+        check(resumed.ready && ModelFiles.verify(files.installed), "Resume and verify the complete model")
+        defaults.removeObject(forKey: store.receiptKey)
+        try FileManager.default.removeItem(at: files.installed)
+
+        try Data([42, 42]).write(to: files.partial)
+        store.download()
+        await wait(store)
+        check(
+            store.phase == .failed(.downloadError) && ModelFiles.byteCount(files.partial) == 2,
+            "Reject mismatched Content-Range before writing")
+        try Data(repeating: 7, count: 4).write(to: files.partial)
+        store.download()
+        await wait(store)
+        check(
+            store.phase == .failed(.integrityError) && ModelFiles.byteCount(files.partial) == -1
+                && defaults.string(forKey: store.receiptKey) == nil,
+            "Discard corrupt prefix after full digest verification")
+        try Data(repeating: 7, count: 3).write(to: files.partial)
+        store.download()
+        await wait(store)
+        check(store.ready && ModelFiles.verify(files.installed), "Restart when server ignores Range")
+
         let again = ModelStore(files: files, defaults: defaults)
         again.checkInstallation()
         await wait(again)

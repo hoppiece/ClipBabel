@@ -16,13 +16,14 @@ struct Setup: View {
     }
 
     private var consentView: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 12) {
                 Image(nsImage: NSApplication.shared.applicationIconImage)
                     .resizable().frame(width: 52, height: 52)
                 VStack(alignment: .leading, spacing: 3) {
                     Text(ui[.setup]).font(.title2.bold())
-                    Text(model.files.model.name + "  ·  Q4_K_M  ·  1.81 GB").foregroundStyle(.secondary)
+                    Text(model.files.model.name + "  ·  Q4_K_M  ·  " + ui.modelSize(model.files.model))
+                        .foregroundStyle(.secondary)
                 }
                 Spacer()
                 Button(action: settings) { Image(systemName: "gearshape") }
@@ -47,7 +48,7 @@ struct Setup: View {
                     Text(ui[.downloading])
                     Text(model.progress, format: .percent.precision(.fractionLength(0))).monospacedDigit()
                     Spacer()
-                    Button(ui[.cancel], action: model.cancel).keyboardShortcut(.cancelAction)
+                    Button(ui[.cancel], action: model.cancel)
                 }
             case .verifying, .ready:
                 HStack(spacing: 10) {
@@ -61,7 +62,7 @@ struct Setup: View {
                 HStack {
                     Text("Built with PLaMo").font(.caption).foregroundStyle(.secondary)
                     Spacer()
-                    Button(ui[.quitShort], action: quit).keyboardShortcut(.cancelAction)
+                    Button(ui[.quitShort], action: quit)
                     Button(ui[.download], action: model.download)
                         .keyboardShortcut(.defaultAction).disabled(!model.canDownload)
                 }

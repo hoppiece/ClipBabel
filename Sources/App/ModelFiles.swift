@@ -30,30 +30,50 @@ struct ModelFiles: Sendable {
         directory: URL.applicationSupportDirectory
             .appendingPathComponent("ClipBabel/Models", isDirectory: true))
 
-    func prepare() throws -> (URL, FileHandle) {
+    var partial: URL { directory.appendingPathComponent(model.sha256 + ".partial") }
+
+    private static func capacity(_ directory: URL) -> Int64? {
+        let values = try? directory.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey])
+        return values?.volumeAvailableCapacityForImportantUsage
+    }
+
+    func prepare(available: (URL) -> Int64? = capacity) throws -> (FileHandle, Int64) {
         let manager = FileManager.default
         try manager.createDirectory(at: directory, withIntermediateDirectories: true)
         var location = directory
         var values = URLResourceValues()
         values.isExcludedFromBackup = true
         try? location.setResourceValues(values)
-        let path = directory.appendingPathComponent(UUID().uuidString + ".partial")
-        guard manager.createFile(atPath: path.path, contents: nil, attributes: [.posixPermissions: 0o600])
+        // An interrupted helper can briefly outlive the app. Never allow two
+        // writers to resume the same partial, or follow a substituted link.
+        let flags = O_WRONLY | O_CREAT | O_EXLOCK | O_NONBLOCK | O_NOFOLLOW | O_CLOEXEC
+        let fd = open(partial.path, flags, 0o600)
+        guard fd >= 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
+        let output = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
+        var info = stat()
+        guard fstat(fd, &info) == 0, info.st_mode & S_IFMT == S_IFREG, info.st_nlink == 1
         else { throw CocoaError(.fileWriteUnknown) }
-        do { return (path, try FileHandle(forWritingTo: path)) } catch {
-            try? manager.removeItem(at: path)
-            throw error
+        if info.st_size > model.size { try output.truncate(atOffset: 0) }
+        let offset = Int64(try output.seekToEnd())
+        if let free = available(directory), free < model.size - offset {
+            throw CocoaError(.fileWriteOutOfSpace)
         }
+        return (output, offset)
     }
 
     func removeAbandonedTransfers() {
         let manager = FileManager.default
         let files = (try? manager.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)) ?? []
-        for url in files
-        where url.pathExtension == "partial"
-            && UUID(uuidString: url.deletingPathExtension().lastPathComponent) != nil
-        {
-            try? manager.removeItem(at: url)
+        let current = ModelSpec.allCases.map(\.sha256)
+        for url in files where url.pathExtension == "partial" {
+            let name = url.deletingPathExtension().lastPathComponent
+            let obsolete = name.utf8.count == 64 && name.allSatisfy(\.isHexDigit) && !current.contains(name)
+            guard obsolete || UUID(uuidString: name) != nil else { continue }
+            // Leave partials still in use by a previous version alone.
+            let fd = open(url.path, O_WRONLY | O_EXLOCK | O_NONBLOCK | O_NOFOLLOW | O_CLOEXEC)
+            guard fd >= 0 else { continue }
+            unlink(url.path)
+            close(fd)
         }
     }
 

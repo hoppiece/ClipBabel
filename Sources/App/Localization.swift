@@ -13,7 +13,7 @@ enum InterfaceLanguage: String, CaseIterable {
 // Keep notices as keys until display so an active alert can change language.
 enum UIKey: String, CaseIterable {
     case setup, setupDetail, acceptLicense, download, downloading, verifying, cancel
-    case quitShort, setupRequired, storageError, downloadError, integrityError
+    case quitShort, setupRequired, storageError, downloadBusy, downloadError, integrityError
     case settings, settingsMenu, general, appLanguage, systemLanguage, alwaysOnTop
     case clipboard, onOpen, onCopy, copyNote, clipboardNote, enableWatching, characterLimit
     case target, automatic, japanese, english, autoHint, source
@@ -61,6 +61,10 @@ struct InterfaceStrings {
 
     func format(_ key: UIKey, _ value: CVarArg) -> String {
         String(format: self[key], locale: locale, arguments: [value])
+    }
+
+    func modelSize(_ model: ModelSpec) -> String {
+        model.size.formatted(.byteCount(style: .file).locale(locale))
     }
 
     func shortcut(_ key: UIKey, _ binding: String) -> String {
