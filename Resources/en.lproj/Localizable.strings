@@ -110,5 +110,6 @@
 "quitShort" = "Quit";
 "setupRequired" = "Open Clip Babel to set up the translation model.";
 "storageError" = "Couldn’t save the model. Check available disk space.";
+"downloadBusy" = "The model file is in use. Try again in a moment.";
 "downloadError" = "Download failed. Check your connection, then try again.";
 "integrityError" = "Model verification failed. Download it again.";

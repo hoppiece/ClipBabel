@@ -48,7 +48,7 @@ struct ModelFiles: Sendable {
         // writers to resume the same partial, or follow a substituted link.
         let flags = O_WRONLY | O_CREAT | O_EXLOCK | O_NONBLOCK | O_NOFOLLOW | O_CLOEXEC
         let fd = open(partial.path, flags, 0o600)
-        guard fd >= 0 else { throw CocoaError(.fileWriteUnknown) }
+        guard fd >= 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
         let output = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
         var info = stat()
         guard fstat(fd, &info) == 0, info.st_mode & S_IFMT == S_IFREG, info.st_nlink == 1
@@ -64,11 +64,16 @@ struct ModelFiles: Sendable {
     func removeAbandonedTransfers() {
         let manager = FileManager.default
         let files = (try? manager.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)) ?? []
-        for url in files
-        where url.pathExtension == "partial"
-            && UUID(uuidString: url.deletingPathExtension().lastPathComponent) != nil
-        {
-            try? manager.removeItem(at: url)
+        let current = ModelSpec.allCases.map(\.sha256)
+        for url in files where url.pathExtension == "partial" {
+            let name = url.deletingPathExtension().lastPathComponent
+            let obsolete = name.utf8.count == 64 && name.allSatisfy(\.isHexDigit) && !current.contains(name)
+            guard obsolete || UUID(uuidString: name) != nil else { continue }
+            // Leave partials still in use by a previous version alone.
+            let fd = open(url.path, O_WRONLY | O_EXLOCK | O_NONBLOCK | O_NOFOLLOW | O_CLOEXEC)
+            guard fd >= 0 else { continue }
+            unlink(url.path)
+            close(fd)
         }
     }
 

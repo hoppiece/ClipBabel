@@ -103,6 +103,8 @@ final class ModelStore: ObservableObject {
                     try? await Task.sleep(for: .milliseconds(250))
                 }
             }
+        } catch let error as POSIXError where error.code.rawValue == EWOULDBLOCK {
+            fail(.downloadBusy)
         } catch { fail(.storageError) }
     }
 

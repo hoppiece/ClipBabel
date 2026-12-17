@@ -13,7 +13,7 @@ enum InterfaceLanguage: String, CaseIterable {
 // Keep notices as keys until display so an active alert can change language.
 enum UIKey: String, CaseIterable {
     case setup, setupDetail, acceptLicense, download, downloading, verifying, cancel
-    case quitShort, setupRequired, storageError, downloadError, integrityError
+    case quitShort, setupRequired, storageError, downloadBusy, downloadError, integrityError
     case settings, settingsMenu, general, appLanguage, systemLanguage, alwaysOnTop
     case clipboard, onOpen, onCopy, copyNote, clipboardNote, enableWatching, characterLimit
     case target, automatic, japanese, english, autoHint, source

@@ -90,17 +90,27 @@ struct SetupTests {
             check(true, "Reject insufficient space")
         }
         let (handle, offset) = try files.prepare { _ in ModelSpec.twoB.size - 1 }
-        check(offset == 1 && (try? files.prepare()) == nil, "Budget remaining bytes and exclude other writers")
+        store.agreed = true
+        store.download()
+        check(
+            offset == 1 && store.phase == .failed(.downloadBusy) && store.canDownload,
+            "Budget remaining bytes and allow retry when a writer still holds the lock")
         try handle.close()
 
-        store.agreed = true
         store.download()
         await wait(store)
         check(
             store.phase == .failed(.downloadError) && ModelFiles.byteCount(files.partial) == ModelSpec.twoB.size / 2,
             "Preserve Range across a redirect and keep a truncated response for retry")
         let resumed = ModelLibrary(directory: directory, defaults: defaults)
+        let obsolete = directory.appendingPathComponent(String(repeating: "0", count: 64) + ".partial")
+        let unrelated = directory.appendingPathComponent("other.partial")
+        for url in [obsolete, unrelated, resumed.experimental.files.partial] { try Data([83]).write(to: url) }
         resumed.start()
+        check(
+            ModelFiles.byteCount(obsolete) == -1 && ModelFiles.byteCount(unrelated) == 1
+                && ModelFiles.byteCount(resumed.experimental.files.partial) == 1,
+            "Remove obsolete model partials while keeping current and unrelated files")
         resumed.standard.download()
         check(
             resumed.standard.phase == .consent && ModelFiles.byteCount(files.partial) == ModelSpec.twoB.size / 2,
