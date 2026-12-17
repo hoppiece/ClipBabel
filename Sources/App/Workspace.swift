@@ -182,9 +182,7 @@ final class LocalTextView: NSTextView {
     }
     override func paste(_ sender: Any?) {
         // A user-initiated paste is allowed even when programmatic reads are denied.
-        guard isEditable, ClipboardInput.rejection(denied: false, types: board.types) == nil,
-            let bytes = board.data(forType: .string)
-        else { return }
+        guard isEditable, let bytes = board.data(forType: .string) else { return }
         guard bytes.count <= InputGate.maxBytes else {
             (delegate as? TextPane.Coordinator)?.onTooLong()
             return
