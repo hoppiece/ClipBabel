@@ -1,0 +1,76 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: macOS build and tests
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check the release tag against main
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          git merge-base --is-ancestor HEAD origin/main
+          version=$(plutil -extract CFBundleShortVersionString raw Resources/Info.plist)
+          [[ "$GITHUB_REF_NAME" == "v$version" ]]
+      - name: Test model installation with an offline XPC service
+        run: make test
+      - name: Test document handling, clipboard and text editing
+        run: make test-core
+      - name: Build and verify the packaged app
+        run: make package
+      - name: Stage the release files
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ClipBabel-macOS-arm64
+          path: .build/dist/ClipBabel-macOS-arm64.zip*
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+
+  release:
+    name: Publish GitHub Release
+    needs: verify
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ClipBabel-macOS-arm64
+      - name: Publish the verified ZIP and checksum
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          zip=ClipBabel-macOS-arm64.zip
+          sha256sum --check "$zip.sha256"
+          cat > notes.md <<'EOF'
+          **Apple silicon · macOS 15+**
+
+          Download **ClipBabel-macOS-arm64.zip**, unzip it and move **Clip Babel.app** to Applications.
+          The app is ad hoc signed and has not been notarized by Apple. See the [installation guide](https://github.com/hoppiece/ClipBabel#install) for verification and first launch.
+
+          **ClipBabel-macOS-arm64.zip** を展開し、**Clip Babel.app** を「アプリケーション」に移動してください。
+          アドホック署名版です。Apple の公証は受けていません。[初回起動と検証の手順](https://github.com/hoppiece/ClipBabel/blob/main/README.ja.md#インストール)をご確認ください。
+
+          Built with PLaMo. Model weights are downloaded separately after license acceptance.
+          EOF
+          gh release create "$GITHUB_REF_NAME" "$zip" "$zip.sha256" \
+            --repo "$GITHUB_REPOSITORY" --verify-tag --title "Clip Babel $GITHUB_REF_NAME" \
+            --notes-file notes.md
