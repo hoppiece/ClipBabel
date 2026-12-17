@@ -115,8 +115,8 @@ final class ModelStore: ObservableObject {
     private func verify(_ url: URL, installing: Bool) {
         phase = .verifying
         let id = generation
-        let check = Task.detached(priority: .userInitiated) { [files] in
-            ModelFiles.verify(url, model: files.model)
+        let check = Task { [files] in
+            await ModelVerifier.shared.verify(url, model: files.model)
         }
         verifier = check
         Task { [weak self] in
