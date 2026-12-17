@@ -161,7 +161,7 @@ enum ClipboardInput: Sendable {
         watch(prefs.onCopy)
     }
 
-    private var canSubmit: Bool {
+    var canSubmit: Bool {
         input?.window?.isKeyWindow == true && input?.hasMarkedText() == false && windowState.canSubmit
     }
 

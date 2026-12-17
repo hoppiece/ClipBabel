@@ -3,7 +3,12 @@ import SwiftUI
 
 // Exercise menu validation without activating the test process or changing the user's key window.
 private final class EditorTestWindow: NSWindow {
-    var active = false
+    var active = false {
+        didSet {
+            let name = active ? NSWindow.didBecomeKeyNotification : NSWindow.didResignKeyNotification
+            NotificationCenter.default.post(name: name, object: self)
+        }
+    }
     override var isKeyWindow: Bool { active }
 }
 
@@ -45,13 +50,21 @@ extension TranslationTests {
         precondition(hub.windowState.source == "明日" && window.firstResponder === input)
         precondition(enabled())
         window.active = false
-        precondition(!enabled())
+        try await Task.sleep(for: .milliseconds(100))
+        precondition(!enabled() && !window.performKeyEquivalent(with: key))
         window.active = true
+        try await Task.sleep(for: .milliseconds(100))
+        precondition(enabled() && window.performKeyEquivalent(with: key) && hub.draft.busy)
+        hub.draft.resetResult()
+        try await Task.sleep(for: .milliseconds(100))
         input.setMarkedText("は", selectedRange: NSRange(location: 1, length: 0), replacementRange: none)
-        precondition(!enabled())
-        hub.submit(nil)
+        try await Task.sleep(for: .milliseconds(100))
+        precondition(!enabled() && !window.performKeyEquivalent(with: key))
         precondition(!hub.windowState.busy)
         input.insertText("", replacementRange: none)
+        try await Task.sleep(for: .milliseconds(100))
+        precondition(enabled() && window.performKeyEquivalent(with: key) && hub.draft.busy)
+        hub.draft.resetResult()
         input.insertNewline(nil)
         _ = LocalClipboard.write("会いましょう。", to: hub.board)
         input.paste(nil)

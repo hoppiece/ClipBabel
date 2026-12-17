@@ -224,6 +224,7 @@ struct TextPane: NSViewRepresentable {
         var onTooLong: () -> Void = {}
 
         weak var input: NSTextView?
+        private var composing = false
 
         func observeEdits(in view: NSTextView) {
             input = view
@@ -232,6 +233,22 @@ struct TextPane: NSViewRepresentable {
                 NotificationCenter.default.addObserver(
                     self, selector: #selector(historyChanged(_:)), name: name, object: nil)
             }
+            for name in [NSWindow.didBecomeKeyNotification, NSWindow.didResignKeyNotification] {
+                NotificationCenter.default.addObserver(
+                    self, selector: #selector(keyWindowChanged(_:)), name: name, object: nil)
+            }
+        }
+
+        // Focus and IME composition affect the Translate command without changing the draft.
+        @objc private func keyWindowChanged(_ note: Notification) {
+            guard let window = note.object as? NSWindow, window === input?.window else { return }
+            editor?.objectWillChange.send()
+        }
+
+        func textViewDidChangeSelection(_ notification: Notification) {
+            guard let input, composing != input.hasMarkedText() else { return }
+            composing = input.hasMarkedText()
+            editor?.objectWillChange.send()
         }
 
         @objc private func historyChanged(_ note: Notification) {
@@ -484,7 +501,7 @@ private struct WindowContent: View {
                 } else if state.output.isEmpty && state.error == nil {
                     Button(ui[.translate]) { hub.submit(nil) }
                         .keyboardShortcut(.return, modifiers: .command)
-                        .buttonStyle(.borderedProminent).disabled(!state.canSubmit)
+                        .buttonStyle(.borderedProminent).disabled(!hub.canSubmit)
                 } else {
                     Button {
                         state.copyResult(to: hub.board)
