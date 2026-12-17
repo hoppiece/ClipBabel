@@ -58,7 +58,7 @@
 "segments" = "%@ 区間";
 "seconds" = "%.1f 秒";
 "outputCount" = "処理時間と出力トークン数（%@）";
-"memory" = "アプリのメモリ使用量（フットプリント）";
+"memory" = "常駐メモリ使用量";
 "speed" = "1秒あたりの生成トークン数";
 
 /* Clipboard panel */
