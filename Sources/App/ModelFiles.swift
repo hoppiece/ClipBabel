@@ -5,6 +5,17 @@ extension Digest {
     fileprivate var hex: String { map { String(format: "%02x", $0) }.joined() }
 }
 
+// Keep blocking file I/O off the cooperative pool without detaching cancellation.
+actor ModelVerifier {
+    static let shared = ModelVerifier()
+    private let queue = DispatchSerialQueue(label: "org.clipbabel.verification", qos: .userInitiated)
+    nonisolated var unownedExecutor: UnownedSerialExecutor { queue.asUnownedSerialExecutor() }
+
+    func verify(_ file: URL, model: ModelSpec) -> Bool {
+        ModelFiles.verify(file, model: model)
+    }
+}
+
 struct ModelFiles: Sendable {
     let directory: URL
     let model: ModelSpec
@@ -74,12 +85,14 @@ struct ModelFiles: Sendable {
         defer { try? stream.close() }
         var digest = SHA256()
         do {
-            while let data = try stream.read(upToCount: 4 * 1024 * 1024), !data.isEmpty {
-                if Task.isCancelled { return false }
-                digest.update(data: data)
+            while !Task.isCancelled {
+                // FileHandle autoreleases each chunk. Drain it before reading the next.
+                let chunk = try autoreleasepool { try stream.read(upToCount: 4 * 1024 * 1024) }
+                guard let chunk, !chunk.isEmpty else { return digest.finalize().hex == model.sha256 }
+                digest.update(data: chunk)
             }
         } catch { return false }
-        return digest.finalize().hex == model.sha256
+        return false
     }
 
     // The verified partial and final paths are in the same directory.
