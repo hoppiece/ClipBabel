@@ -243,20 +243,56 @@ actor Worker {
     private let queue = DispatchSerialQueue(label: "org.clipbabel.inference", qos: .userInitiated)
     nonisolated var unownedExecutor: UnownedSerialExecutor { queue.asUnownedSerialExecutor() }
 
+    private let idleTimeout: DispatchTimeInterval
+    private let makePressureSource: @Sendable (DispatchQueue) -> DispatchSourceProtocol
+    private var pressure: DispatchSourceProtocol?
+    private var idleTimer: DispatchSourceTimer?
     private var loadedURL: URL?
     private var translator: Translator?
     private var stopped = false
 
+    init(
+        idleTimeout: DispatchTimeInterval = .seconds(60),
+        makePressureSource: @escaping @Sendable (DispatchQueue) -> DispatchSourceProtocol = {
+            DispatchSource.makeMemoryPressureSource(eventMask: [.warning, .critical], queue: $0)
+        }
+    ) {
+        self.idleTimeout = idleTimeout
+        self.makePressureSource = makePressureSource
+    }
+
     func shutDown() {
         stopped = true
-        translator = nil
+        unload()
     }
 
     func unload(_ url: URL) {
-        if loadedURL == url {
-            translator = nil
-            loadedURL = nil
+        if loadedURL == url { unload() }
+    }
+
+    private func unload() {
+        idleTimer?.cancel()
+        idleTimer = nil
+        pressure?.cancel()
+        pressure = nil
+        translator = nil
+        loadedURL = nil
+    }
+
+    // Both sources target this actor's serial queue. An event waits for inference
+    // to finish, and cancelling a source here prevents stale callbacks on reuse.
+    private func unloadOnEvent(_ source: DispatchSourceProtocol) {
+        source.setEventHandler { [weak self] in
+            self?.assumeIsolated { $0.unload() }
         }
+        source.activate()
+    }
+
+    private func scheduleUnload() {
+        let timer = DispatchSource.makeTimerSource(queue: queue)
+        timer.schedule(deadline: .now() + idleTimeout)
+        idleTimer = timer
+        unloadOnEvent(timer)
     }
 
     func run(
@@ -268,11 +304,20 @@ actor Worker {
         // A cancelled job may still be unwinding when the user switches models.
         // Release its weights on this actor before allocating the next ones.
         if loadedURL != modelURL {
-            translator = nil
-            loadedURL = nil
-            translator = try Translator(file: modelURL)
-            loadedURL = modelURL
+            unload()
+            let monitor = makePressureSource(queue)
+            pressure = monitor
+            unloadOnEvent(monitor)
+            do {
+                translator = try Translator(file: modelURL)
+                loadedURL = modelURL
+            } catch {
+                unload()
+                throw error
+            }
         }
+        idleTimer?.cancel()
+        defer { scheduleUnload() }
         guard let translator else { throw TranslationError.load }
         try Task.checkCancellation()
         return try translator.translate(source, into: target, forceSegments: forceSegments, update: update)
