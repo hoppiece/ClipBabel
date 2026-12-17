@@ -41,6 +41,7 @@
 "copyTranslation" = "訳文をコピー";
 "copied" = "コピー済み";
 "preparing" = "準備中…";
+"preparationNote" = "初回はモデルの準備に時間がかかることがあります。";
 "translating" = "翻訳中…";
 "retry" = "再試行";
 "again" = "もう一度翻訳";
