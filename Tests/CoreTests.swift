@@ -49,18 +49,33 @@ extension TranslationTests {
             return ClipboardInput.read(
                 boardName: board.name.rawValue, revision: board.changeCount, limit: 1000)
         }
-        guard case .text("hello") = read("hello"),
+        func unexpectedRead() -> [NSPasteboard.PasteboardType]? {
+            preconditionFailure("A denied read must not query the pasteboard")
+        }
+        guard case .denied = ClipboardInput.rejection(denied: true, types: unexpectedRead()),
+            case .unsupported = ClipboardInput.rejection(denied: false, types: [.fileURL, .string]),
+            case .text("hello") = read("hello"),
             case .tooLarge = read(String(repeating: "字", count: 500_000)),
             case .concealed = read("test", marker: "org.nspasteboard.ConcealedType"),
             case .concealed = read("test", marker: "org.nspasteboard.TransientType"),
             case .unsupported = read("  \n")
         else { throw TranslationError.inference }
-        hub.edit("Draft")
+        precondition(MemoryUsage.current != "—")
+        hub.edit(String(repeating: "A", count: 1001))
+        prefs.limit = 1000
+        precondition(hub.draft.error == .tooLong)
+        prefs.limit = 5000
+        precondition(!hub.draft.busy && hub.draft.error == nil)
+        hub.draft.edit("Draft", previous: "Earlier result")
+        hub.draft.target = .english
+        hub.switchModel(to: hub.draft.modelURL.appendingPathExtension("new"))
+        precondition(!hub.draft.busy && hub.draft.displayedOutput == "Earlier result")
         hub.showClipboard()
         hub.showDraft()
         precondition(hub.windowState.source == "Draft" && hub.clip.source.isEmpty)
         hub.clearWindow()
-        print("PASS clipboard filtering and draft isolation")
+        precondition(hub.draft.displayedOutput.isEmpty)
+        print("PASS clipboard filtering, access denial, draft isolation and manual model/limit changes")
         try await checkEditor(hub)
         await hub.shutDown()
     }
