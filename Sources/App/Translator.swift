@@ -39,10 +39,6 @@ final class Translator {
         guard let loaded = llama_model_load_from_file(file.path, options) else {
             throw TranslationError.load
         }
-        if Task.isCancelled {
-            llama_model_free(loaded)
-            throw CancellationError()
-        }
         guard let vocabulary = llama_model_get_vocab(loaded) else {
             llama_model_free(loaded)
             throw TranslationError.load
