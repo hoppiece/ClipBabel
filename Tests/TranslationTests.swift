@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 
 // Use --offline for model-free checks or provide a licensed model for inference tests.
 @main
@@ -20,6 +21,7 @@ enum TranslationTests {
         }
         try check(Translator(file: file))
         try await checkCancellation(file: file)
+        try await checkUnloading(file: file)
         try await checkClipboard(file: file, eightB: eightB)
         print("PASS")
     }
@@ -47,6 +49,43 @@ enum TranslationTests {
             throw TranslationError.inference
         } catch is CancellationError {}
         print("Worker cancellation, context reuse and shutdown PASS")
+    }
+
+    private static func checkUnloading(file: URL) async throws {
+        // Signal the same handler as system pressure without affecting other processes.
+        let source = Mutex<DispatchSourceUserDataAdd?>(nil)
+        let worker = Worker(idleTimeout: .seconds(1)) { queue in
+            let event = DispatchSource.makeUserDataAddSource(queue: queue)
+            source.withLock { $0 = event }
+            return event
+        }
+        func waitForUnload(_ event: DispatchSourceUserDataAdd, within limit: Duration) async throws {
+            let deadline = ContinuousClock.now + limit
+            while !event.isCancelled {
+                guard ContinuousClock.now < deadline else { throw TranslationError.inference }
+                try await Task.sleep(for: .milliseconds(20))
+            }
+        }
+        let sample = "Please check the attached file."
+        let first = try await worker.run(sample, .japanese, modelURL: file) { _ in }
+        guard let initial = source.withLock({ $0 }) else { throw TranslationError.inference }
+        let warm = try await worker.run(sample, .japanese, modelURL: file) { _ in }
+        guard !initial.isCancelled, first.text == warm.text else { throw TranslationError.inference }
+        try await waitForUnload(initial, within: .seconds(3))
+
+        let reloaded = try await worker.run(sample, .japanese, modelURL: file) { _ in
+            source.withLock { $0?.add(data: 1) }
+        }
+        guard let pressure = source.withLock({ $0 }), pressure !== initial,
+            reloaded.text == first.text
+        else { throw TranslationError.inference }
+        // Pressure must release the model before the one-second idle timeout.
+        try await waitForUnload(pressure, within: .milliseconds(500))
+        let final = try await worker.run(sample, .japanese, modelURL: file) { _ in }
+        guard source.withLock({ $0 !== pressure }), final.text == first.text, final.historyCount == 0
+        else { throw TranslationError.inference }
+        await worker.shutDown()
+        print("Warm reuse, idle unload, pressure during inference and reload PASS")
     }
 
     private static func check(_ engine: Translator) throws {
