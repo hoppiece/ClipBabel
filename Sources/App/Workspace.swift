@@ -35,6 +35,16 @@ final class Workspace: ObservableObject {
     private var notification: Task<Void, Never>?
     private var generation = UUID()
 
+    // The worker reports source and segment counts before it decodes any output.
+    var preparing: Bool { busy && output.isEmpty }
+    @Published private var delayedRequest: UUID?
+    var showPreparationNote: Bool { preparing && delayedRequest == generation }
+
+    private func checkPreparationDelay(for id: UUID) async {
+        try? await Task.sleep(for: .seconds(2))
+        if generation == id && preparing { delayedRequest = id }
+    }
+
     var hasText: Bool { !source.isEmpty }
     var canTranslate: Bool { source.contains { !$0.isWhitespace } }
 
@@ -97,6 +107,7 @@ final class Workspace: ObservableObject {
         let id = generation
         let start = ProcessInfo.processInfo.systemUptime
         job = Task { [source, target, worker, modelURL] in
+            async let _ = checkPreparationDelay(for: id)
             do {
                 let result = try await worker.run(
                     source, target, modelURL: modelURL, forceSegments: forceSegments
@@ -460,13 +471,13 @@ private struct WindowContent: View {
         return VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 10) {
                 Text(label).font(.headline)
-                if state.busy, let m = state.metrics, m.total > 1 {
+                if state.busy, !state.preparing, let m = state.metrics, m.total > 1 {
                     ProgressView(value: Double(m.part - 1), total: Double(m.total)).frame(width: 84)
                     Text("\(m.part) / \(m.total)").font(.caption).monospacedDigit().foregroundStyle(
                         .secondary)
                 } else if state.busy {
                     ProgressView().controlSize(.small)
-                    Text(state.metrics == nil ? ui[.preparing] : ui[.translating]).font(.caption)
+                    Text(ui[state.preparing ? .preparing : .translating]).font(.caption)
                         .foregroundStyle(.secondary)
                 } else if let m = state.metrics, m.total > 1 && state.error == nil {
                     Text(ui.count(.segments, m.total)).font(.caption).foregroundStyle(.secondary)
@@ -494,6 +505,9 @@ private struct WindowContent: View {
                     Text(ui[.fewerLines]).foregroundStyle(.secondary)
                     Button(ui[.byParagraph]) { state.translate(forceSegments: true) }
                 }.font(.callout)
+            }
+            if state.showPreparationNote {
+                Text(ui[.preparationNote]).font(.callout).foregroundStyle(.secondary)
             }
             ZStack(alignment: .topLeading) {
                 TextPane(content: state.displayedOutput, label: label, ui: ui, isPreview: preview)

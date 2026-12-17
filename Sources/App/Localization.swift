@@ -19,7 +19,7 @@ enum UIKey: String, CaseIterable {
     case target, automatic, japanese, english, autoHint, source
     case models, activeModel, experimental, addModel, modelNote
     case translation, previousTranslation, stop, typeHere, translate, draft, undo, redo, cut, paste
-    case clear, copy, copyTranslation, copied, preparing, translating
+    case clear, copy, copyTranslation, copied, preparing, preparationNote, translating
     case retry, again, fewerLines, byParagraph
     case local, characters, oneCharacter
     case tokens, oneToken, counts, segments, seconds, outputCount
